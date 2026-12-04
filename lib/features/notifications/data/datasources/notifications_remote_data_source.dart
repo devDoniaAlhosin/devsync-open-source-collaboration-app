@@ -36,6 +36,24 @@ class NotificationsRemoteDataSource {
     return snapshot.docs.map(_fromDoc).toList(growable: false);
   }
 
+  /// Live inbox list for the signed-in user (no pull-to-refresh needed).
+  Stream<List<AppNotification>> watchNotifications() {
+    return _auth.authStateChanges().asyncExpand((user) {
+      if (user == null) return Stream.value(const <AppNotification>[]);
+      return _firestore
+          .collection(FirestoreCollections.users)
+          .doc(user.uid)
+          .collection(FirestoreCollections.notifications)
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .snapshots()
+          .map(
+            (snapshot) =>
+                snapshot.docs.map(_fromDoc).toList(growable: false),
+          );
+    });
+  }
+
   Future<void> markRead(String notificationId) async {
     final id = notificationId.trim();
     if (id.isEmpty) return;

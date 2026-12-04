@@ -41,8 +41,11 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   }
 
   @override
-  Stream<bool> watchHasUnread() => _remote.watchHasUnread();
+  Stream<List<AppNotification>> watchNotifications() =>
+      _remote.watchNotifications();
 
+  @override
+  Stream<bool> watchHasUnread() => _remote.watchHasUnread();
 
   FailureResult<T> _firebaseFailure<T>(FirebaseException e) {
     switch (e.code) {

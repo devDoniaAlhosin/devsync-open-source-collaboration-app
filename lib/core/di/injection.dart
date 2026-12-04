@@ -60,6 +60,7 @@ import '../../features/notifications/data/repositories/notifications_repository_
 import '../../features/notifications/domain/repositories/notifications_repository.dart';
 import '../../features/notifications/domain/usecases/get_notifications.dart';
 import '../../features/notifications/domain/usecases/mark_notification_read.dart';
+import '../../features/notifications/domain/usecases/watch_notifications.dart';
 import '../../features/notifications/domain/usecases/watch_unread_notifications.dart';
 import '../../features/notifications/presentation/cubit/notifications_cubit.dart';
 import '../../features/requests/data/datasources/requests_remote_data_source.dart';
@@ -387,10 +388,11 @@ void _registerNotifications() {
     )
     ..registerLazySingleton(() => GetNotifications(getIt()))
     ..registerLazySingleton(() => MarkNotificationRead(getIt()))
+    ..registerLazySingleton(() => WatchNotifications(getIt()))
     ..registerLazySingleton(() => WatchUnreadNotifications(getIt()))
     ..registerFactory(
       () => NotificationsCubit(
-        getNotifications: getIt(),
+        watchNotifications: getIt(),
         markNotificationRead: getIt(),
       ),
     );

@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../firebase_options.dart';
 import '../constants/firestore_collections.dart';
@@ -99,6 +101,40 @@ class FcmService {
     await _registerIfAuthorized(FirebaseMessaging.instance);
   }
 
+  static const _osPromptedKey = 'fcm_os_permission_prompted';
+
+  /// Registers the token when allowed. Prompts the OS once so maintainers
+  /// (who never hit the post-request permission screen) still get pushes.
+  Future<void> ensurePushReady() async {
+    final messaging = FirebaseMessaging.instance;
+    final settings = await messaging.getNotificationSettings();
+    if (_isAuthorized(settings.authorizationStatus)) {
+      await _registerAndPersist(messaging);
+      return;
+    }
+
+    // Already prompted once this install — do not nag.
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_osPromptedKey) == true) {
+      log(
+        'FCM: permission not granted; token not saved '
+        '(status=${settings.authorizationStatus})',
+        name: 'FcmService',
+      );
+      return;
+    }
+
+    await prefs.setBool(_osPromptedKey, true);
+    final status = await requestPermission();
+    if (!_isAuthorized(status)) {
+      log(
+        'FCM: user declined notifications; other devices will not get pushes '
+        'for this account until Allow is granted in Settings',
+        name: 'FcmService',
+      );
+    }
+  }
+
   Future<void> _registerIfAuthorized(FirebaseMessaging messaging) async {
     final settings = await messaging.getNotificationSettings();
     if (_isAuthorized(settings.authorizationStatus)) {
@@ -145,6 +181,13 @@ class FcmService {
     final trimmed = token.trim();
     if (trimmed.isEmpty) return;
 
+    final platform = switch (defaultTargetPlatform) {
+      TargetPlatform.iOS => 'ios',
+      TargetPlatform.macOS => 'macos',
+      TargetPlatform.android => 'android',
+      _ => defaultTargetPlatform.name,
+    };
+
     try {
       await firestore
           .collection(FirestoreCollections.users)
@@ -153,9 +196,13 @@ class FcmService {
           .doc(trimmed)
           .set({
             'token': trimmed,
-            'platform': 'android',
+            'platform': platform,
             'updatedAt': FieldValue.serverTimestamp(),
           });
+      log(
+        'FCM token saved for ${user.uid} ($platform)',
+        name: 'FcmService',
+      );
     } on Object catch (error, stackTrace) {
       log(
         'Could not save FCM token',

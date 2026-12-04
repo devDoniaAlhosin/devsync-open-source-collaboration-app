@@ -91,10 +91,11 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, _destinations.length - 1);
-    // Persist FCM token for the signed-in user when permission already granted.
+    // Ask OS permission once + save token so this user can receive pushes
+    // (maintainers never hit the post-request permission screen).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!getIt.isRegistered<FcmService>()) return;
-      unawaited(getIt<FcmService>().ensureRegisteredForCurrentUser());
+      unawaited(getIt<FcmService>().ensurePushReady());
     });
   }
 
