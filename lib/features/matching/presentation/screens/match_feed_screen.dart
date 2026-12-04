@@ -430,6 +430,11 @@ class _MatchFeedScreenState extends State<MatchFeedScreen> {
       );
       return;
     }
+    final feedbackError = _cubit.state.actionErrorMessage;
+    if (feedbackError != null) {
+      _notify(feedbackError, tone: DsToastTone.error);
+      return;
+    }
     final verb = action == MatchSwipeAction.request ? 'saved' : 'skipped';
     _notify('${match.projectName} $verb', tone: DsToastTone.success);
   }

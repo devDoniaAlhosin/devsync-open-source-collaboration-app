@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/matching_cache_data_source.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/matching_http_remote_data_source.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/matching_local_data_source.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/matching_remote_data_source.dart';
@@ -30,6 +31,39 @@ class _FakeRemoteDataSource implements MatchingRemoteDataSource {
   void close() {}
 }
 
+class _FakeCacheDataSource implements MatchingCacheDataSource {
+  _FakeCacheDataSource({this.cachedDeck, this.cacheValid = false});
+
+  CachedMatchDeck? cachedDeck;
+  bool cacheValid;
+  String? cachedPromptVersion;
+
+  @override
+  Future<void> cacheMatches(
+    List<MatchItemModel> matches, {
+    required String profileHash,
+    String? promptVersion,
+  }) async {
+    cachedPromptVersion = promptVersion;
+    cachedDeck = CachedMatchDeck(
+      matches: List<MatchItemModel>.unmodifiable(matches),
+      promptVersion: promptVersion,
+    );
+  }
+
+  @override
+  Future<void> clearCache() async => cachedDeck = null;
+
+  @override
+  Future<CachedMatchDeck?> getCachedMatches() async => cachedDeck;
+
+  @override
+  Future<bool> isCacheValid(
+    String profileHash, {
+    Duration ttl = const Duration(hours: 1),
+  }) async => cacheValid;
+}
+
 void main() {
   const testProfile = UserProfile(
     uid: 'user-001',
@@ -40,6 +74,107 @@ void main() {
   );
 
   group('MatchingRepositoryImpl - Filtering & Quality', () {
+    test(
+      'stores the server prompt version with a generated match deck',
+      () async {
+        final cache = _FakeCacheDataSource();
+        final repo = MatchingRepositoryImpl(
+          remoteDataSource: _FakeRemoteDataSource(
+            const MatchResponseModel(
+              promptVersion: 'v2',
+              matches: [
+                MatchItemModel(
+                  projectId: 'project-1',
+                  projectName: 'Project One',
+                  description: 'Description',
+                  githubUrl: '',
+                  neededSkills: ['Flutter'],
+                  score: 90,
+                  reason: 'Strong Flutter fit',
+                ),
+              ],
+            ),
+          ),
+          localDataSource: InMemoryMatchingLocalDataSource(),
+          cacheDataSource: cache,
+        );
+
+        await repo.getRankedMatches(testProfile);
+
+        expect(cache.cachedPromptVersion, 'v2');
+        expect(repo.promptVersion, 'v2');
+      },
+    );
+
+    test(
+      'restores the original prompt version from a cached match deck',
+      () async {
+        final cache = _FakeCacheDataSource(
+          cacheValid: true,
+          cachedDeck: const CachedMatchDeck(
+            promptVersion: 'v1',
+            matches: [
+              MatchItemModel(
+                projectId: 'project-1',
+                projectName: 'Project One',
+                description: 'Description',
+                githubUrl: '',
+                neededSkills: ['Flutter'],
+                score: 90,
+                reason: 'Strong Flutter fit',
+              ),
+            ],
+          ),
+        );
+        final remote = _FakeRemoteDataSource(
+          const MatchResponseModel(promptVersion: 'v2', matches: []),
+        );
+        final repo = MatchingRepositoryImpl(
+          remoteDataSource: remote,
+          localDataSource: InMemoryMatchingLocalDataSource(),
+          cacheDataSource: cache,
+        );
+
+        await repo.getRankedMatches(testProfile);
+
+        expect(repo.promptVersion, 'v1');
+        expect(remote.lastRequest, isNull);
+      },
+    );
+
+    test(
+      'does not infer a prompt version for a legacy cached match deck',
+      () async {
+        final cache = _FakeCacheDataSource(
+          cacheValid: true,
+          cachedDeck: const CachedMatchDeck(
+            matches: [
+              MatchItemModel(
+                projectId: 'project-1',
+                projectName: 'Project One',
+                description: 'Description',
+                githubUrl: '',
+                neededSkills: ['Flutter'],
+                score: 90,
+                reason: 'Strong Flutter fit',
+              ),
+            ],
+          ),
+        );
+        final repo = MatchingRepositoryImpl(
+          remoteDataSource: _FakeRemoteDataSource(
+            const MatchResponseModel(promptVersion: 'v2', matches: []),
+          ),
+          localDataSource: InMemoryMatchingLocalDataSource(),
+          cacheDataSource: cache,
+        );
+
+        await repo.getRankedMatches(testProfile);
+
+        expect(repo.promptVersion, isNull);
+      },
+    );
+
     test('filters out zero-score and missing-all-skills projects', () async {
       final remote = _FakeRemoteDataSource(
         const MatchResponseModel(

@@ -1,14 +1,28 @@
 import 'package:equatable/equatable.dart';
 
 class PromptQualityVersion extends Equatable {
-  const PromptQualityVersion({required this.label, required this.relevance})
-    : assert(relevance >= 0 && relevance <= 100);
+  const PromptQualityVersion({
+    required this.label,
+    this.relevance,
+    this.likes = 0,
+    this.skips = 0,
+    this.averageMatchTime,
+  }) : assert(relevance == null || (relevance >= 0 && relevance <= 100)),
+       assert(likes >= 0),
+       assert(skips >= 0);
 
   final String label;
-  final double relevance;
+  /// Null means this version has not received valid feedback yet.
+  final double? relevance;
+  final int likes;
+  final int skips;
+  final Duration? averageMatchTime;
+
+  int get ratedCount => likes + skips;
+  bool get hasRatings => relevance != null;
 
   @override
-  List<Object?> get props => [label, relevance];
+  List<Object?> get props => [label, relevance, likes, skips, averageMatchTime];
 }
 
 class PromptQualityMetrics extends Equatable {
@@ -31,19 +45,33 @@ class PromptQualityMetrics extends Equatable {
   final double relevanceTarget;
   final double improvementTarget;
 
-  double? get latestRelevance => versions.isEmpty ? null : versions.last.relevance;
+  double? get latestRelevance {
+    for (final version in versions.reversed) {
+      if (version.relevance != null) return version.relevance;
+    }
+    return null;
+  }
+
+  PromptQualityVersion? get latestRatedVersion {
+    for (final version in versions.reversed) {
+      if (version.hasRatings) return version;
+    }
+    return null;
+  }
 
   /// Highest-relevance prompt version (for auto-optimize / apply).
   PromptQualityVersion? get bestVersion {
-    if (versions.isEmpty) return null;
-    return versions.reduce(
-      (a, b) => a.relevance >= b.relevance ? a : b,
+    final rated = versions.where((version) => version.hasRatings).toList();
+    if (rated.isEmpty) return null;
+    return rated.reduce(
+      (a, b) => a.relevance! >= b.relevance! ? a : b,
     );
   }
 
   double? get improvementPercentage {
-    if (versions.length < 2 || versions.first.relevance == 0) return null;
-    return (versions.last.relevance / versions.first.relevance - 1) * 100;
+    final rated = versions.where((version) => version.hasRatings).toList();
+    if (rated.length < 2 || rated.first.relevance == 0) return null;
+    return (rated.last.relevance! / rated.first.relevance! - 1) * 100;
   }
 
   @override

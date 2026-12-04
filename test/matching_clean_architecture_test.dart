@@ -12,12 +12,15 @@ import 'package:devsync_open_source_collaboration_app/features/matching/data/mod
 import 'package:devsync_open_source_collaboration_app/features/matching/data/repositories/matching_repository_impl.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/matching_priority.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/feedback_record.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/match_feedback_action.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/user_profile.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/failures/matching_failures.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/repositories/feedback_repository.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/repositories/matching_feedback_repository.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/repositories/matching_profile_repository.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_matching_analytics_usecase.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_ranked_matches_usecase.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/save_match_feedback.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_user_feedback_usecase.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/cubit/matching_cubit.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/screens/ai_analytics_screen.dart';
@@ -123,6 +126,17 @@ class _ControlledFeedbackRepository implements FeedbackRepository {
   Future<Result<List<FeedbackRecord>>> getUserFeedback() => result;
 }
 
+class _MutableFeedbackRepository implements FeedbackRepository {
+  final List<FeedbackRecord> records = [];
+  int calls = 0;
+
+  @override
+  Future<Result<List<FeedbackRecord>>> getUserFeedback() async {
+    calls++;
+    return Success(List<FeedbackRecord>.unmodifiable(records));
+  }
+}
+
 class _TestMatchingProfileRepository implements MatchingProfileRepository {
   @override
   String? get currentUserId => _testProfile.uid;
@@ -135,11 +149,43 @@ class _TestMatchingProfileRepository implements MatchingProfileRepository {
       const Success(_testProfile);
 }
 
+class _FailingMatchingFeedbackRepository implements MatchingFeedbackRepository {
+  int clearCalls = 0;
+
+  @override
+  Future<Result<MatchFeedbackAction?>> saveFeedback({
+    required String projectId,
+    required MatchFeedbackAction action,
+    String? promptVersion,
+  }) async => const FailureResult(PermissionFailure());
+
+  @override
+  Future<Result<void>> clearFeedback({required String projectId}) async {
+    clearCalls++;
+    return const Success(null);
+  }
+}
+
+class _SuccessfulMatchingFeedbackRepository
+    implements MatchingFeedbackRepository {
+  @override
+  Future<Result<MatchFeedbackAction?>> saveFeedback({
+    required String projectId,
+    required MatchFeedbackAction action,
+    String? promptVersion,
+  }) async => const Success(null);
+
+  @override
+  Future<Result<void>> clearFeedback({required String projectId}) async =>
+      const Success(null);
+}
+
 MatchingCubit _buildCubit({
   MatchingRemoteDataSource? remoteDataSource,
   UserProfile? profile,
   LikedMatchesDataSource? likedMatchesDataSource,
   GetMatchingAnalyticsUseCase? getMatchingAnalyticsUseCase,
+  SaveMatchFeedback? saveMatchFeedback,
 }) {
   final repository = MatchingRepositoryImpl(
     remoteDataSource: remoteDataSource ?? _DefaultRemoteDataSource(),
@@ -152,6 +198,9 @@ MatchingCubit _buildCubit({
     getRankedMatchesUseCase: GetRankedMatchesUseCase(repository),
     profile: profile ?? _testProfile,
     getMatchingAnalyticsUseCase: getMatchingAnalyticsUseCase,
+    saveMatchFeedback:
+        saveMatchFeedback ??
+        SaveMatchFeedback(_SuccessfulMatchingFeedbackRepository()),
   );
 }
 
@@ -248,6 +297,35 @@ void main() {
       expect(cubit.state.canUndo, isFalse);
       expect(cubit.state.currentDeckIndex, 0);
     });
+
+    test(
+      'feedback write failures are surfaced without blocking the deck',
+      () async {
+        final feedbackRepository = _FailingMatchingFeedbackRepository();
+        final feedbackCubit = _buildCubit(
+          saveMatchFeedback: SaveMatchFeedback(feedbackRepository),
+        );
+        await feedbackCubit.loadInitialData();
+
+        final succeeded = await feedbackCubit.performDeckAction(
+          feedbackCubit.state.currentDeckMatch!,
+          MatchSwipeAction.request,
+        );
+
+        expect(succeeded, isTrue);
+        expect(feedbackCubit.state.currentDeckIndex, 1);
+        expect(
+          feedbackCubit.state.actionErrorMessage,
+          contains('analytics will not include it'),
+        );
+        expect(feedbackCubit.analytics.ratedCount, 0);
+
+        await feedbackCubit.undoLastDeckAction();
+        expect(feedbackRepository.clearCalls, 0);
+        expect(feedbackCubit.state.currentDeckIndex, 0);
+        await feedbackCubit.close();
+      },
+    );
 
     test('undo keeps a match that was liked before this deck action', () async {
       final likedMatches = InMemoryLikedMatchesDataSource();
@@ -395,6 +473,43 @@ void main() {
       expect(cubit.analytics.positivePercentage, 100);
       expect(cubit.analytics.skillsMatchedCount, 2);
     });
+
+    test(
+      'analytics refresh reads new feedback without generating matches',
+      () async {
+        final remote = _CountingRemoteDataSource(
+          const MatchResponseModel(promptVersion: 'v1', matches: []),
+        );
+        final feedbackRepository = _MutableFeedbackRepository();
+        final analyticsCubit = _buildCubit(
+          remoteDataSource: remote,
+          getMatchingAnalyticsUseCase: GetMatchingAnalyticsUseCase(
+            getUserFeedback: GetUserFeedbackUseCase(feedbackRepository),
+            profileRepository: _TestMatchingProfileRepository(),
+          ),
+        );
+
+        await analyticsCubit.loadAnalytics();
+        expect(analyticsCubit.state.analytics.ratedCount, 0);
+
+        feedbackRepository.records.add(
+          FeedbackRecord(
+            id: 'user-123_project-1',
+            userId: _testProfile.uid,
+            projectId: 'project-1',
+            action: 'like',
+            timestamp: DateTime(2026, 12, 4),
+          ),
+        );
+        await analyticsCubit.loadAnalytics();
+
+        expect(analyticsCubit.state.analytics.ratedCount, 1);
+        expect(analyticsCubit.state.analytics.positivePercentage, 100);
+        expect(feedbackRepository.calls, 2);
+        expect(remote.callCount, 0);
+        await analyticsCubit.close();
+      },
+    );
   });
 
   group('Matching UI Components & Screens', () {
@@ -430,6 +545,36 @@ void main() {
         expect(find.text('flutter/packages'), findsOneWidget);
       },
     );
+
+    testWidgets('failed feedback write warns but advances to the next match', (
+      tester,
+    ) async {
+      final feedbackCubit = _buildCubit(
+        saveMatchFeedback: SaveMatchFeedback(
+          _FailingMatchingFeedbackRepository(),
+        ),
+      );
+      await tester.runAsync(() async {
+        await feedbackCubit.loadInitialData();
+      });
+      feedbackCubit.setViewMode(MatchingViewMode.deck);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MatchFeedScreen(
+            cubit: feedbackCubit,
+            initialViewMode: MatchingViewMode.deck,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('Save this match'));
+      await tester.pumpAndSettle();
+
+      expect(feedbackCubit.state.currentDeckIndex, 1);
+      expect(find.textContaining('Your rating was not saved'), findsOneWidget);
+      await feedbackCubit.close();
+    });
 
     testWidgets('AiAnalyticsScreen renders stat cards and transparency card', (
       tester,

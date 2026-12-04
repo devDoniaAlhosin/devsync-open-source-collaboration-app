@@ -10,6 +10,7 @@ class MatchActionRecord extends Equatable {
     required this.action,
     required this.match,
     required this.removesSavedMatchOnUndo,
+    required this.feedbackWasPersisted,
     this.previousFeedback,
   });
 
@@ -17,6 +18,7 @@ class MatchActionRecord extends Equatable {
   final MatchSwipeAction action;
   final MatchItem match;
   final bool removesSavedMatchOnUndo;
+  final bool feedbackWasPersisted;
   final MatchFeedbackAction? previousFeedback;
 
   @override
@@ -25,6 +27,7 @@ class MatchActionRecord extends Equatable {
     action,
     match,
     removesSavedMatchOnUndo,
+    feedbackWasPersisted,
     previousFeedback,
   ];
 }

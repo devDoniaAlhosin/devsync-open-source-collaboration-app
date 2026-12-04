@@ -44,9 +44,12 @@ class MatchingRepositoryImpl implements MatchingRepository {
     try {
       final isCacheValid = await cacheDataSource.isCacheValid(profileHash);
       if (isCacheValid) {
-        final cachedMatches = await cacheDataSource.getCachedMatches();
-        if (cachedMatches != null && cachedMatches.isNotEmpty) {
-          return List<MatchItem>.unmodifiable(cachedMatches);
+        final cachedDeck = await cacheDataSource.getCachedMatches();
+        if (cachedDeck != null && cachedDeck.matches.isNotEmpty) {
+          // Older cache documents may not have a version. Keep that unknown
+          // instead of assigning ratings to whichever prompt is active now.
+          _promptVersion = cachedDeck.promptVersion;
+          return List<MatchItem>.unmodifiable(cachedDeck.matches);
         }
       }
 
@@ -111,6 +114,7 @@ class MatchingRepositoryImpl implements MatchingRepository {
       await cacheDataSource.cacheMatches(
         finalMatches,
         profileHash: profileHash,
+        promptVersion: response.promptVersion,
       );
 
       return List<MatchItem>.unmodifiable(finalMatches);

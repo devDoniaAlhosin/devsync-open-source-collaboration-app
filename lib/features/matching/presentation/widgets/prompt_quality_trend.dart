@@ -22,7 +22,7 @@ class PromptQualityTrend extends StatelessWidget {
         Semantics(
           label:
               'Relevance trend. Target ${metrics.relevanceTarget.round()} percent. '
-              '${metrics.versions.map((v) => '${v.label}: ${v.relevance.round()} percent').join(', ')}.',
+              '${metrics.versions.map((v) => '${v.label}: ${v.relevance?.round()} percent').join(', ')}.',
           child: SizedBox(
             height: 140,
             child: CustomPaint(
@@ -47,7 +47,9 @@ class PromptQualityTrend extends StatelessWidget {
           children: [
             for (final version in metrics.versions)
               Text(
-                '${version.label} · ${version.relevance.round()}%',
+                version.relevance == null
+                    ? '${version.label} · No ratings'
+                    : '${version.label} · ${version.relevance!.round()}%',
                 style: mutedStyle,
               ),
           ],
@@ -80,7 +82,13 @@ class _TrendPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (versions.isEmpty) return;
     const inset = 8.0;
-    final values = [target, ...versions.map((version) => version.relevance)];
+    final ratedVersions = versions
+        .where((version) => version.relevance != null)
+        .toList(growable: false);
+    final values = [
+      target,
+      ...ratedVersions.map((version) => version.relevance!),
+    ];
     final lower = math.max(0.0, values.reduce(math.min) - 5);
     final upper = math.min(100.0, values.reduce(math.max) + 5);
     final range = math.max(1.0, upper - lower);
@@ -109,14 +117,18 @@ class _TrendPainter extends CustomPainter {
       Offset(size.width - label.width, math.max(0, targetY - label.height - 5)),
     );
 
+    if (ratedVersions.isEmpty) return;
+
     final points = [
-      for (var index = 0; index < versions.length; index++)
+      for (var index = 0; index < ratedVersions.length; index++)
         Offset(
-          versions.length == 1
+          ratedVersions.length == 1
               ? size.width / 2
               : inset +
-                    (size.width - inset * 2) * index / (versions.length - 1),
-          y(versions[index].relevance),
+                    (size.width - inset * 2) *
+                        index /
+                        (ratedVersions.length - 1),
+          y(ratedVersions[index].relevance!),
         ),
     ];
     final linePaint = Paint()

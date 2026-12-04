@@ -281,14 +281,10 @@ void _registerMatching() {
         getRankedMatchesUseCase: getIt<GetRankedMatchesUseCase>(),
         saveMatchFeedback: getIt<SaveMatchFeedback>(),
         profileRepository: getIt<MatchingProfileRepository>(),
-        promptVersionPreference: getIt.isRegistered<PromptVersionPreference>()
-            ? getIt<PromptVersionPreference>()
-            : null,
         getProjects: getIt.isRegistered<GetProjects>()
             ? getIt<GetProjects>()
             : null,
-        getUnavailableProjectIds:
-            getIt.isRegistered<GetUnavailableProjectIds>()
+        getUnavailableProjectIds: getIt.isRegistered<GetUnavailableProjectIds>()
             ? getIt<GetUnavailableProjectIds>()
             : null,
         getUserFeedbackUseCase: getIt.isRegistered<GetUserFeedbackUseCase>()

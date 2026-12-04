@@ -22,6 +22,13 @@ service cloud.firestore {
     // Like / skip analytics. Doc id = `{uid}_{projectId}`.
     // Do not use hasOnly — merge writes may keep legacy fields (e.g. timestamp).
     match /feedbacks/{feedbackId} {
+      function isFeedbackIdForCurrentUser(id) {
+        let uid = request.auth.uid;
+        return id.size() > uid.size()
+          && id[0:uid.size()] == uid
+          && id[uid.size():uid.size() + 1] == '_';
+      }
+
       function validFeedback(data) {
         return data.userId == request.auth.uid
           && data.projectId is string
@@ -36,7 +43,11 @@ service cloud.firestore {
       }
 
       allow read: if request.auth != null
-        && resource.data.userId == request.auth.uid;
+        && (
+          resource == null
+            ? isFeedbackIdForCurrentUser(feedbackId)
+            : resource.data.userId == request.auth.uid
+        );
 
       allow create: if request.auth != null
         && feedbackId == request.auth.uid + '_' + request.resource.data.projectId

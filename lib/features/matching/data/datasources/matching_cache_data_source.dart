@@ -3,12 +3,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../domain/models/cache_config.dart';
 import '../models/match_item_model.dart';
 
+class CachedMatchDeck {
+  const CachedMatchDeck({required this.matches, this.promptVersion});
+
+  final List<MatchItemModel> matches;
+  final String? promptVersion;
+}
+
 abstract class MatchingCacheDataSource {
-  Future<List<MatchItemModel>?> getCachedMatches();
+  Future<CachedMatchDeck?> getCachedMatches();
 
   Future<void> cacheMatches(
     List<MatchItemModel> matches, {
     required String profileHash,
+    String? promptVersion,
   });
 
   Future<bool> isCacheValid(
@@ -37,7 +45,7 @@ class FirestoreMatchingCacheDataSource implements MatchingCacheDataSource {
   String? get _userId => _auth.currentUser?.uid;
 
   @override
-  Future<List<MatchItemModel>?> getCachedMatches() async {
+  Future<CachedMatchDeck?> getCachedMatches() async {
     if (!_config.enabled) return null;
 
     final userId = _userId;
@@ -54,9 +62,18 @@ class FirestoreMatchingCacheDataSource implements MatchingCacheDataSource {
       final matchesData = data['matches'] as List<dynamic>?;
       if (matchesData == null || matchesData.isEmpty) return null;
 
-      return matchesData
-          .map((m) => MatchItemModel.fromJson(m as Map<String, dynamic>))
-          .toList();
+      final promptVersion = data['promptVersion'];
+      return CachedMatchDeck(
+        matches: List.unmodifiable(
+          matchesData
+              .map((m) => MatchItemModel.fromJson(m as Map<String, dynamic>))
+              .toList(),
+        ),
+        promptVersion:
+            promptVersion is String && promptVersion.trim().isNotEmpty
+            ? promptVersion.trim()
+            : null,
+      );
     } catch (e) {
       return null;
     }
@@ -66,6 +83,7 @@ class FirestoreMatchingCacheDataSource implements MatchingCacheDataSource {
   Future<void> cacheMatches(
     List<MatchItemModel> matches, {
     required String profileHash,
+    String? promptVersion,
   }) async {
     if (!_config.enabled) return;
 
@@ -78,6 +96,8 @@ class FirestoreMatchingCacheDataSource implements MatchingCacheDataSource {
         'cachedAt': FieldValue.serverTimestamp(),
         'profileHash': profileHash,
         'ttl': _config.ttl.inSeconds,
+        if (promptVersion != null && promptVersion.trim().isNotEmpty)
+          'promptVersion': promptVersion.trim(),
       });
     } catch (e) {
       return;
@@ -134,12 +154,13 @@ class NoOpMatchingCacheDataSource implements MatchingCacheDataSource {
   const NoOpMatchingCacheDataSource();
 
   @override
-  Future<List<MatchItemModel>?> getCachedMatches() async => null;
+  Future<CachedMatchDeck?> getCachedMatches() async => null;
 
   @override
   Future<void> cacheMatches(
     List<MatchItemModel> matches, {
     required String profileHash,
+    String? promptVersion,
   }) async {}
 
   @override

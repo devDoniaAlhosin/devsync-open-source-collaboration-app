@@ -25,38 +25,32 @@ class MatchingFeedbackRemoteDataSource {
     final normalizedProjectId = projectId.trim();
     final version = promptVersion?.trim();
     final ref = _feedbackRef(uid, normalizedProjectId);
-    return _firestore.runTransaction<MatchFeedbackAction?>((transaction) async {
-      final previous = await transaction.get(ref);
-      final previousAction = switch (previous.data()?['action']) {
-        'like' => MatchFeedbackAction.like,
-        'skip' => MatchFeedbackAction.skip,
-        _ => null,
-      };
 
-      // Full replace so legacy fields (e.g. timestamp) cannot break rules.
-      transaction.set(ref, {
-        'userId': uid,
-        'projectId': normalizedProjectId,
-        'action': action.name,
-        'updatedAt': FieldValue.serverTimestamp(),
-        if (version != null && version.isNotEmpty) 'promptVersion': version,
-      });
-
-      return previousAction;
+    // A deck only presents projects without feedback, so no read is required
+    // before its single, deterministic feedback document is overwritten.
+    // Avoiding a transaction also means the initial write does not need read
+    // access to a document that does not exist yet.
+    await ref.set({
+      'userId': uid,
+      'projectId': normalizedProjectId,
+      'action': action.name,
+      'updatedAt': FieldValue.serverTimestamp(),
+      if (version != null && version.isNotEmpty) 'promptVersion': version,
     });
+
+    return null;
   }
 
   Future<void> clearFeedback({required String projectId}) async {
     final ref = _feedbackRef(_currentUserId, projectId.trim());
-    await _firestore.runTransaction<void>((transaction) async {
-      final previous = await transaction.get(ref);
-      if (previous.exists) transaction.delete(ref);
-    });
+    await ref.delete();
   }
 
   String get _currentUserId {
     final uid = _auth.currentUser?.uid;
-    if (uid == null) throw StateError('User is not authenticated.');
+    if (uid == null || uid.isEmpty) {
+      throw StateError('User is not authenticated.');
+    }
     return uid;
   }
 
@@ -73,6 +67,8 @@ class MatchingFeedbackRemoteDataSource {
       throw ArgumentError('Project ID is too long.');
     }
 
-    return _firestore.collection(FirestoreCollections.feedbacks).doc(documentId);
+    return _firestore
+        .collection(FirestoreCollections.feedbacks)
+        .doc(documentId);
   }
 }

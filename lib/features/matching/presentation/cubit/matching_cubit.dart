@@ -5,7 +5,6 @@ import '../../../../core/usecase/usecase.dart';
 import '../../../projects/domain/usecases/get_projects.dart';
 import '../../../requests/domain/usecases/get_unavailable_project_ids.dart';
 import '../../data/datasources/liked_matches_local_data_source.dart';
-import '../../data/datasources/prompt_version_preference.dart';
 import '../../data/models/match_request_model.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/feedback_record.dart';
@@ -38,7 +37,6 @@ class MatchingCubit extends Cubit<MatchingState> {
     GetUserFeedbackUseCase? getUserFeedbackUseCase,
     GetMatchingAnalyticsUseCase? getMatchingAnalyticsUseCase,
     SaveMatchFeedback? saveMatchFeedback,
-    PromptVersionPreference? promptVersionPreference,
     UserProfile? profile,
   }) : _repository = repository,
        _getRankedMatchesUseCase = getRankedMatchesUseCase,
@@ -49,13 +47,7 @@ class MatchingCubit extends Cubit<MatchingState> {
        _getUserFeedbackUseCase = getUserFeedbackUseCase,
        _getMatchingAnalyticsUseCase = getMatchingAnalyticsUseCase,
        _saveMatchFeedback = saveMatchFeedback,
-       _promptVersionPreference = promptVersionPreference,
-       super(
-         MatchingState(
-           profile: profile ?? UserProfile.empty,
-           promptVersion: promptVersionPreference?.read(),
-         ),
-       );
+       super(MatchingState(profile: profile ?? UserProfile.empty));
 
   final MatchingRepository _repository;
   final GetRankedMatchesUseCase _getRankedMatchesUseCase;
@@ -66,21 +58,11 @@ class MatchingCubit extends Cubit<MatchingState> {
   final GetUserFeedbackUseCase? _getUserFeedbackUseCase;
   final GetMatchingAnalyticsUseCase? _getMatchingAnalyticsUseCase;
   final SaveMatchFeedback? _saveMatchFeedback;
-  final PromptVersionPreference? _promptVersionPreference;
 
   bool _lastRequestWasGenerating = false;
   bool _loadInFlight = false;
 
   bool get isLoadInFlight => _loadInFlight;
-
-  /// Persist and prefer the highest-performing prompt version from quality metrics.
-  Future<void> applyPreferredPromptVersion(String version) async {
-    final trimmed = version.trim();
-    if (trimmed.isEmpty) return;
-    await _promptVersionPreference?.write(trimmed);
-    if (isClosed) return;
-    emit(state.copyWith(promptVersion: trimmed));
-  }
 
   MatchingAnalytics get analytics {
     final projectSkills = <String, List<String>>{};
@@ -94,6 +76,7 @@ class MatchingCubit extends Cubit<MatchingState> {
     final feedback = state.feedback.isNotEmpty
         ? state.feedback
         : state.actionHistory
+              .where((action) => action.feedbackWasPersisted)
               .map(
                 (action) => FeedbackRecord(
                   id: 'history_${action.index}',
@@ -462,7 +445,7 @@ class MatchingCubit extends Cubit<MatchingState> {
         if (!alreadySaved) {
           await _likedMatchesDataSource.addLikedMatch(
             match,
-            promptVersion: state.promptVersion ?? _repository.promptVersion,
+            promptVersion: state.promptVersion,
           );
           removeSavedMatchOnUndo = true;
         }
@@ -483,21 +466,28 @@ class MatchingCubit extends Cubit<MatchingState> {
     }
 
     MatchFeedbackAction? previousFeedback;
+    var feedbackWasPersisted = false;
+    String? feedbackWriteError;
     final saveMatchFeedback = _saveMatchFeedback;
-    if (saveMatchFeedback != null) {
+    if (saveMatchFeedback == null) {
+      feedbackWriteError =
+          'Feedback storage is unavailable. Analytics will not include this rating.';
+    } else {
       final feedbackResult = await saveMatchFeedback(
         projectId: match.projectId,
         action: action == MatchSwipeAction.request
             ? MatchFeedbackAction.like
             : MatchFeedbackAction.skip,
-        promptVersion: state.promptVersion ?? _repository.promptVersion,
+        promptVersion: state.promptVersion,
       );
       switch (feedbackResult) {
         case Success(:final data):
           previousFeedback = data;
-        case FailureResult():
-          // Keep the deck moving; prompt-quality write is best-effort.
-          break;
+          feedbackWasPersisted = true;
+        case FailureResult(:final failure):
+          feedbackWriteError =
+              'Your rating was not saved, so analytics will not include it. '
+              '${failure.message}';
       }
     }
 
@@ -508,11 +498,13 @@ class MatchingCubit extends Cubit<MatchingState> {
           action: action,
           match: match,
           removesSavedMatchOnUndo: removeSavedMatchOnUndo,
+          feedbackWasPersisted: feedbackWasPersisted,
           previousFeedback: previousFeedback,
         ),
       );
-    final feedbackRecords = List<FeedbackRecord>.from(state.feedback)
-      ..add(
+    final feedbackRecords = List<FeedbackRecord>.from(state.feedback);
+    if (feedbackWasPersisted) {
+      feedbackRecords.add(
         FeedbackRecord(
           id: 'action_${state.currentDeckIndex}_${match.projectId}',
           userId: state.profile.uid,
@@ -521,13 +513,15 @@ class MatchingCubit extends Cubit<MatchingState> {
           timestamp: DateTime.now(),
         ),
       );
+    }
     emit(
       state.copyWith(
         actionHistory: history,
         feedback: feedbackRecords,
         currentDeckIndex: state.currentDeckIndex + 1,
         isSaving: false,
-        clearActionError: true,
+        actionErrorMessage: feedbackWriteError,
+        clearActionError: feedbackWriteError == null,
       ),
     );
     return true;
@@ -539,7 +533,7 @@ class MatchingCubit extends Cubit<MatchingState> {
     emit(state.copyWith(isSaving: true, clearActionError: true));
 
     final saveMatchFeedback = _saveMatchFeedback;
-    if (saveMatchFeedback != null) {
+    if (saveMatchFeedback != null && last.feedbackWasPersisted) {
       final previousFeedback = last.previousFeedback;
       final Result<void> undoFeedbackResult;
       if (previousFeedback == null) {
@@ -586,7 +580,7 @@ class MatchingCubit extends Cubit<MatchingState> {
     final history = List<MatchActionRecord>.from(state.actionHistory)
       ..removeLast();
     final feedbackRecords = List<FeedbackRecord>.from(state.feedback);
-    if (feedbackRecords.isNotEmpty) {
+    if (last.feedbackWasPersisted && feedbackRecords.isNotEmpty) {
       feedbackRecords.removeLast();
     }
     emit(

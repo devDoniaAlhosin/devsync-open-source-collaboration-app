@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:firebase_core/firebase_core.dart';
 
 import '../../../../core/error/failures.dart';
@@ -32,10 +34,18 @@ class MatchingFeedbackRepositoryImpl implements MatchingFeedbackRepository {
       return FailureResult(
         ValidationFailure(error.message?.toString() ?? 'Invalid project ID.'),
       );
-    } on FirebaseException catch (error) {
+    } on FirebaseException catch (error, stackTrace) {
+      _logFirebaseFailure(error, stackTrace);
       return _firebaseFailure(error);
-    } catch (_) {
-      return const FailureResult(UnexpectedFailure());
+    } catch (error, stackTrace) {
+      developer.log(
+        'Unexpected matching feedback save error (${error.runtimeType}).',
+        name: 'devsync.matching.feedback',
+        stackTrace: stackTrace,
+      );
+      return const FailureResult(
+        UnexpectedFailure('Could not save your rating. Please retry.'),
+      );
     }
   }
 
@@ -50,17 +60,37 @@ class MatchingFeedbackRepositoryImpl implements MatchingFeedbackRepository {
       return FailureResult(
         ValidationFailure(error.message?.toString() ?? 'Invalid project ID.'),
       );
-    } on FirebaseException catch (error) {
+    } on FirebaseException catch (error, stackTrace) {
+      _logFirebaseFailure(error, stackTrace);
       return _firebaseFailure(error);
-    } catch (_) {
-      return const FailureResult(UnexpectedFailure());
+    } catch (error, stackTrace) {
+      developer.log(
+        'Unexpected matching feedback undo error (${error.runtimeType}).',
+        name: 'devsync.matching.feedback',
+        stackTrace: stackTrace,
+      );
+      return const FailureResult(
+        UnexpectedFailure('Could not update your rating. Please retry.'),
+      );
     }
+  }
+
+  void _logFirebaseFailure(FirebaseException error, StackTrace stackTrace) {
+    developer.log(
+      'Matching feedback Firestore request failed (${error.code}).',
+      name: 'devsync.matching.feedback',
+      stackTrace: stackTrace,
+    );
   }
 
   FailureResult<T> _firebaseFailure<T>(FirebaseException error) {
     switch (error.code) {
       case 'permission-denied':
         return const FailureResult(PermissionFailure());
+      case 'unauthenticated':
+        return const FailureResult(
+          AuthFailure('Sign in to save your feedback.'),
+        );
       case 'unavailable':
       case 'deadline-exceeded':
       case 'network-request-failed':
@@ -68,7 +98,9 @@ class MatchingFeedbackRepositoryImpl implements MatchingFeedbackRepository {
       case 'not-found':
         return const FailureResult(NotFoundFailure());
       default:
-        return const FailureResult(UnexpectedFailure());
+        return const FailureResult(
+          UnexpectedFailure('Could not save your rating. Please retry.'),
+        );
     }
   }
 }
