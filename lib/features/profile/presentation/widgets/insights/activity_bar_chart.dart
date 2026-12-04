@@ -10,14 +10,12 @@ class ActivityBarChart extends StatelessWidget {
     super.key,
     required this.period,
     required this.bars,
-    required this.onPeriodChanged,
   });
 
   final InsightsPeriod period;
   final List<BarPoint> bars;
-  final ValueChanged<InsightsPeriod> onPeriodChanged;
 
-  static const double _chartHeight = 150;
+  static const double _chartHeight = 140;
 
   @override
   Widget build(BuildContext context) {
@@ -33,57 +31,17 @@ class ActivityBarChart extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Activity',
-                  style: textTheme.titleMedium?.copyWith(
-                    color: ds.textPrimary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              PopupMenuButton<InsightsPeriod>(
-                tooltip: 'Change period',
-                initialValue: period,
-                onSelected: onPeriodChanged,
-                color: ds.surface,
-                itemBuilder: (_) => [
-                  for (final p in InsightsPeriod.values)
-                    PopupMenuItem(value: p, child: Text(p.longLabel)),
-                ],
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 40),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                  alignment: Alignment.centerLeft,
-                  decoration: BoxDecoration(
-                    color: ds.surfaceAlt,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        period.longLabel,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: ds.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: ds.textMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            'Activity',
+            style: textTheme.titleMedium?.copyWith(
+              color: ds.textPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            period.longLabel,
+            style: textTheme.bodySmall?.copyWith(color: ds.textMuted),
           ),
           const SizedBox(height: AppSpacing.lg),
           Semantics(

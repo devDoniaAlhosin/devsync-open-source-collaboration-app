@@ -69,6 +69,17 @@ class Profile {
   /// True until Edit profile has been saved at least once (bio required there).
   bool get needsOnboarding => bio.trim().isEmpty;
 
+  /// Derived from filled fields — not stored in Firestore.
+  int get completionScore {
+    var score = 0;
+    if (name.trim().isNotEmpty) score += 15;
+    if (hasGithub) score += 25;
+    if (bio.trim().isNotEmpty) score += 25;
+    if (skills.isNotEmpty) score += 20;
+    if (languages.isNotEmpty || repos > 0) score += 15;
+    return score;
+  }
+
   String get githubUsername {
     final parts = githubUrl
         .split('/')

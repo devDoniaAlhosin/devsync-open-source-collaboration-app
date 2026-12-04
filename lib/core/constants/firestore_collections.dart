@@ -1,5 +1,7 @@
 abstract final class FirestoreCollections {
   static const users = 'users';
+  /// One doc per GitHub login (lowercase id) so two DevSync users cannot claim it.
+  static const githubClaims = 'githubClaims';
   static const fcmTokens = 'fcmTokens';
   /// Inbox under `users/{uid}/notifications/{id}` (Admin write, owner read).
   static const notifications = 'notifications';

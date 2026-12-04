@@ -1,14 +1,23 @@
+import '../../../../core/error/failures.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/app_user.dart';
 import '../../domain/repositories/auth_repository.dart';
+import '../auth_connectivity.dart';
 import '../datasources/auth_remote_data_source.dart';
 import '../mappers/auth_failure_mapper.dart';
 import '../models/app_user_model.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
-  const AuthRepositoryImpl(this._remote);
+  const AuthRepositoryImpl(
+    this._remote, {
+    Future<bool> Function()? onlineProbe,
+  }) : _onlineProbe = onlineProbe;
 
   final AuthRemoteDataSource _remote;
+  final Future<bool> Function()? _onlineProbe;
+
+  static const _offlineMessage =
+      'No internet connection. Check Wi‑Fi or mobile data and try again.';
 
   AppUser? _mapUser() {
     final user = _remote.currentUser;
@@ -23,6 +32,15 @@ class AuthRepositoryImpl implements AuthRepository {
     } catch (error) {
       return FailureResult(mapAuthError(error));
     }
+  }
+
+  Future<Result<void>> _guardSocial(Future<void> Function() action) async {
+    final probe = _onlineProbe ?? isAuthOnline;
+    final online = await probe();
+    if (!online) {
+      return const FailureResult(NetworkFailure(_offlineMessage));
+    }
+    return _guard(action);
   }
 
   @override
@@ -62,13 +80,16 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Result<void>> signInWithGoogle() => _guard(_remote.signInWithGoogle);
+  Future<Result<void>> signInWithGoogle() =>
+      _guardSocial(_remote.signInWithGoogle);
 
   @override
   Future<Result<void>> signInWithGitHub({
     GitHubDeviceCodeHandler? onDeviceCode,
   }) {
-    return _guard(() => _remote.signInWithGitHub(onDeviceCode: onDeviceCode));
+    return _guardSocial(
+      () => _remote.signInWithGitHub(onDeviceCode: onDeviceCode),
+    );
   }
 
   @override

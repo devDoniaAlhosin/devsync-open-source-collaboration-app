@@ -90,6 +90,15 @@ class ProfileRepositoryImpl implements ProfileRepository {
     }
 
     try {
+      final takenBy = await _remote.findOtherGithubClaimOwner(trimmed);
+      if (takenBy != null) {
+        return const FailureResult(
+          ValidationFailure(
+            'This GitHub account is already connected to another DevSync user',
+            field: 'github',
+          ),
+        );
+      }
       return Success(await _github.scan(trimmed));
     } catch (e) {
       return FailureResult(_mapError(e));
@@ -104,6 +113,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     required List<LanguageShare> languages,
     String? bioSuggestion,
     List<List<int>> activity = const [],
+    List<String> topRepositories = const [],
   }) async {
     final username = githubUsername.trim();
     if (username.isEmpty) {
@@ -113,6 +123,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     }
 
     try {
+      await _remote.claimGithubLogin(username);
       final current = await _remote.fetch();
       final suggested = [
         for (final l in languages)
@@ -140,6 +151,9 @@ class ProfileRepositoryImpl implements ProfileRepository {
             languages: languages,
             suggestedSkills: suggested,
             activity: activity.isNotEmpty ? activity : null,
+            topRepositories: topRepositories.isNotEmpty
+                ? topRepositories
+                : null,
           ),
         ),
       );
@@ -159,6 +173,12 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Failure _mapError(Object e) {
     if (e is NotSignedInException) {
       return const AuthFailure('Please sign in again');
+    }
+    if (e is GithubAlreadyClaimedException) {
+      return const ValidationFailure(
+        'This GitHub account is already connected to another DevSync user',
+        field: 'github',
+      );
     }
     if (e is GithubUserNotFoundException) {
       return const NotFoundFailure('GitHub user not found');

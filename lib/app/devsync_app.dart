@@ -1,6 +1,6 @@
 import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/connect_github_entry.dart';
+import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/edit_profile_entry.dart';
 import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/insights_screen.dart';
-import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -25,22 +25,19 @@ import '../features/auth/presentation/widgets/auth_gate.dart';
 import '../features/matching/presentation/screens/ai_analytics_screen.dart';
 import '../features/matching/presentation/screens/ai_matching_studio_screen.dart';
 import '../features/matching/presentation/screens/liked_matches_screen.dart';
-import '../features/matching/presentation/screens/match_feed_screen.dart';
 import '../features/matching/presentation/screens/prompt_quality_screen.dart';
 import '../features/matching/presentation/cubit/matching_cubit.dart';
 import '../features/matching/presentation/screens/project_details_screen.dart'
     as match_details;
-import '../features/requests/presentation/screens/connected_celebration_screen.dart';
-import '../features/requests/presentation/screens/notification_permission_screen.dart';
+import '../features/notifications/presentation/screens/notifications_screen.dart';
 import '../features/projects/domain/entities/project.dart';
 import '../features/projects/presentation/screens/project_details_screen.dart';
-import '../features/projects/presentation/screens/projects_shell.dart';
-import '../features/notifications/presentation/screens/notifications_screen.dart';
+import '../features/requests/presentation/screens/connected_celebration_screen.dart';
+import '../features/requests/presentation/screens/notification_permission_screen.dart';
 import '../features/shell/presentation/screens/home_shell_screen.dart';
 import '../features/shell/presentation/screens/settings_screen.dart';
 import '../features/shell/presentation/screens/stub_screen.dart';
 import 'app_routes.dart';
-import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/edit_profile_entry.dart';
 
 /// Root app — **light theme is the default**.
 class DevSyncApp extends StatefulWidget {
@@ -231,18 +228,18 @@ class _DevSyncAppState extends State<DevSyncApp> {
             ? settings.arguments! as int
             : 0,
       ),
-      AppRoutes.feed => const MatchFeedScreen(),
+      AppRoutes.feed => const HomeShellScreen(initialIndex: 0),
       AppRoutes.likedMatches => const LikedMatchesScreen(),
       AppRoutes.editProfile => EditProfileEntry.fromArgs(settings.arguments),
       AppRoutes.analytics => const AiAnalyticsScreen(),
       AppRoutes.aiStudio => _aiStudioPage(settings.arguments),
-      AppRoutes.projects => const ProjectsShell(initialTab: 1),
+      // Host in HomeShell so drawer + real bottom nav stay available.
+      AppRoutes.projects => const HomeShellScreen(initialIndex: 2),
       AppRoutes.projectDetail => _projectDetailPage(settings.arguments),
-      AppRoutes.profile => const ProfileScreen(),
+      AppRoutes.profile => const HomeShellScreen(initialIndex: 4),
       AppRoutes.connectGithub => ConnectGithubEntry.fromArgs(
         settings.arguments,
       ),
-      // Always host inside the shell so the menu can open the drawer.
       AppRoutes.requests => const HomeShellScreen(initialIndex: 3),
       AppRoutes.notificationPermission => NotificationPermissionScreen(
         args: settings.arguments is NotificationPermissionArgs
@@ -261,7 +258,7 @@ class _DevSyncAppState extends State<DevSyncApp> {
                 projectName: 'devsync-api',
               ),
       ),
-      AppRoutes.discover => const ProjectsShell(initialTab: 0),
+      AppRoutes.discover => const HomeShellScreen(initialIndex: 1),
       // Out of delivery scope — land on home Matches.
       AppRoutes.tasks => const HomeShellScreen(),
       AppRoutes.aiInsights => const AiAnalyticsScreen(),

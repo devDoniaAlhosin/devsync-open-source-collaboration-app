@@ -7,6 +7,7 @@ class GithubScanResult {
     this.languagePercents = const {},
     this.bioSuggestion,
     this.activity = const [],
+    this.topRepositories = const [],
   });
 
   final String username;
@@ -23,6 +24,9 @@ class GithubScanResult {
 
   /// Weekly activity grid (weeks × days), intensity 0–4.
   final List<List<int>> activity;
+
+  /// Top public repo URLs / `owner/name` from the scan.
+  final List<String> topRepositories;
 
   int get languageCount => languages.length;
 

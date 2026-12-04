@@ -28,6 +28,7 @@ void main() {
       'requests.ownerId:u1',
       'projects.ownerId:u1',
       'views.viewerId:u1',
+      'githubClaims.uid:u1',
     ]);
     expect(subDeletes, [
       'users.notifications:u1',

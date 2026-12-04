@@ -138,7 +138,7 @@ class _ProfileBody extends StatelessWidget {
       ProfileIdentity(
         name: profile.name,
         githubUrl: profile.githubUrl,
-        completion: profile.completion,
+        completion: profile.completionScore,
       ),
       if (!profile.hasGithub)
         GithubConnectionCard(

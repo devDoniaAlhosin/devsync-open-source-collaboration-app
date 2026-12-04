@@ -357,6 +357,8 @@ void _registerInsights() {
       () => InsightsRepositoryImpl(
         profileRemoteDataSource: getIt(),
         insightsRemoteDataSource: getIt(),
+        requestsRemoteDataSource: getIt(),
+        projectsRemoteDataSource: getIt(),
       ),
     )
     ..registerLazySingleton(() => GetInsights(getIt()))

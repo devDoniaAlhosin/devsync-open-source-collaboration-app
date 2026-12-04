@@ -13,6 +13,18 @@ enum ProjectFilter {
   final String label;
 }
 
+/// Filters for the maintainer “My projects” list.
+enum OwnedProjectFilter {
+  all('All'),
+  needsHelp('Needs help'),
+  hasRequests('Has requests'),
+  mostViewed('Most viewed');
+
+  const OwnedProjectFilter(this.label);
+
+  final String label;
+}
+
 class ProjectFilterBar extends StatelessWidget {
   const ProjectFilterBar({
     required this.selected,
@@ -37,6 +49,38 @@ class ProjectFilterBar extends StatelessWidget {
               onTap: () => onSelected(filter),
             ),
             if (filter != ProjectFilter.values.last) const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class OwnedProjectFilterBar extends StatelessWidget {
+  const OwnedProjectFilterBar({
+    required this.selected,
+    required this.onSelected,
+    super.key,
+  });
+
+  final OwnedProjectFilter selected;
+  final ValueChanged<OwnedProjectFilter> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final filter in OwnedProjectFilter.values) ...[
+            _FilterChip(
+              label: filter.label,
+              selected: filter == selected,
+              onTap: () => onSelected(filter),
+            ),
+            if (filter != OwnedProjectFilter.values.last)
+              const SizedBox(width: 8),
           ],
         ],
       ),

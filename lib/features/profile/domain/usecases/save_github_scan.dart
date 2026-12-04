@@ -11,6 +11,7 @@ class SaveGithubScanParams {
     required this.languages,
     this.bioSuggestion,
     this.activity = const [],
+    this.topRepositories = const [],
   });
 
   final String githubUsername;
@@ -19,6 +20,7 @@ class SaveGithubScanParams {
   final List<LanguageShare> languages;
   final String? bioSuggestion;
   final List<List<int>> activity;
+  final List<String> topRepositories;
 }
 
 class SaveGithubScan extends UseCase<Profile, SaveGithubScanParams> {
@@ -35,6 +37,7 @@ class SaveGithubScan extends UseCase<Profile, SaveGithubScanParams> {
       languages: params.languages,
       bioSuggestion: params.bioSuggestion,
       activity: params.activity,
+      topRepositories: params.topRepositories,
     );
   }
 }

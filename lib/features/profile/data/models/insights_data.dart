@@ -1,4 +1,4 @@
-/// Time window for the analytics section.
+/// Time window for the GitHub analytics section.
 enum InsightsPeriod {
   days7('7 days', 'Last 7 days'),
   days30('30 days', 'Last 30 days'),
@@ -47,8 +47,48 @@ class Milestone {
   final int number;
 }
 
+/// In-app collaboration activity (not GitHub).
+class DevSyncActivity {
+  const DevSyncActivity({
+    required this.requestsSent,
+    required this.requestsReceived,
+    required this.requestsAccepted,
+    required this.requestsPending,
+    required this.projectsOwned,
+    required this.connections,
+  });
+
+  const DevSyncActivity.empty()
+    : requestsSent = 0,
+      requestsReceived = 0,
+      requestsAccepted = 0,
+      requestsPending = 0,
+      projectsOwned = 0,
+      connections = 0;
+
+  /// Join requests you sent.
+  final int requestsSent;
+
+  /// Join requests others sent to your projects.
+  final int requestsReceived;
+
+  /// Accepted collaborations (sent or received).
+  final int requestsAccepted;
+
+  /// Still waiting (sent or received).
+  final int requestsPending;
+
+  /// Projects you published.
+  final int projectsOwned;
+
+  /// Distinct projects with an accepted request involving you.
+  final int connections;
+}
+
 class InsightsData {
   const InsightsData({
+    required this.app,
+    required this.hasGithub,
     required this.summaryPrs,
     required this.summaryCommits,
     required this.summaryProjects,
@@ -56,13 +96,23 @@ class InsightsData {
     required this.milestones,
   });
 
+  final DevSyncActivity app;
+  final bool hasGithub;
   final int summaryPrs;
   final int summaryCommits;
   final int summaryProjects;
   final Map<InsightsPeriod, PeriodStats> stats;
   final List<Milestone> milestones;
 
-  PeriodStats statsFor(InsightsPeriod p) => stats[p]!;
+  PeriodStats statsFor(InsightsPeriod p) =>
+      stats[p] ??
+      const PeriodStats(
+        prsMerged: 0,
+        commits: 0,
+        reviews: 0,
+        activeProjects: 0,
+        bars: [],
+      );
 
   factory InsightsData.sample() {
     const week = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -92,6 +142,15 @@ class InsightsData {
     ];
 
     return InsightsData(
+      app: const DevSyncActivity(
+        requestsSent: 5,
+        requestsReceived: 3,
+        requestsAccepted: 4,
+        requestsPending: 2,
+        projectsOwned: 2,
+        connections: 4,
+      ),
+      hasGithub: true,
       summaryPrs: 12,
       summaryCommits: 48,
       summaryProjects: 4,
@@ -120,21 +179,21 @@ class InsightsData {
       },
       milestones: const [
         Milestone(
-          title: 'First accepted contribution',
-          subtitle: 'Merged your first community PR',
+          title: 'First collaboration request',
+          subtitle: 'You reached out to a project',
           achieved: true,
           number: 1,
         ),
         Milestone(
-          title: 'Community collaborator',
-          subtitle: 'Joined three active projects',
+          title: 'Connected collaborator',
+          subtitle: 'An accepted join on either side',
           achieved: true,
           number: 2,
         ),
         Milestone(
-          title: 'Project maintainer',
-          subtitle: 'Publish your first project to unlock',
-          achieved: false,
+          title: 'Project publisher',
+          subtitle: 'You listed a project on DevSync',
+          achieved: true,
           number: 3,
         ),
       ],
