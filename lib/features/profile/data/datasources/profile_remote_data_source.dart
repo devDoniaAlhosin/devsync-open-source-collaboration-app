@@ -9,6 +9,10 @@ class NotSignedInException implements Exception {
   const NotSignedInException();
 }
 
+class GithubAlreadyClaimedException implements Exception {
+  const GithubAlreadyClaimedException();
+}
+
 class ProfileRemoteDataSource {
   ProfileRemoteDataSource({
     required FirebaseAuth auth,
@@ -22,10 +26,71 @@ class ProfileRemoteDataSource {
   DocumentReference<Map<String, dynamic>> _doc(String uid) =>
       _firestore.collection(FirestoreCollections.users).doc(uid);
 
+  DocumentReference<Map<String, dynamic>> _claimDoc(String loginLower) =>
+      _firestore.collection(FirestoreCollections.githubClaims).doc(loginLower);
+
   User _requireUser() {
     final user = _auth.currentUser;
     if (user == null) throw const NotSignedInException();
     return user;
+  }
+
+  static String normalizeGithubLogin(String login) => login.trim().toLowerCase();
+
+  /// Returns another user's uid if [login] is already claimed, else null.
+  Future<String?> findOtherGithubClaimOwner(String login) async {
+    final user = _requireUser();
+    final key = normalizeGithubLogin(login);
+    if (key.isEmpty) return null;
+
+    final claim = await _claimDoc(key).get();
+    if (!claim.exists) return null;
+    final owner = claim.data()?['uid'] as String?;
+    if (owner == null || owner.isEmpty || owner == user.uid) return null;
+    return owner;
+  }
+
+  /// Backfills [githubClaims] when this user already has GitHub on their profile.
+  Future<void> ensureGithubClaimForProfile(Profile profile) async {
+    if (!profile.hasGithub) return;
+    final login = profile.githubUsername.trim();
+    if (login.isEmpty) return;
+    try {
+      await claimGithubLogin(login);
+    } on GithubAlreadyClaimedException {
+      // Another uid owns it — leave profile as-is; connect flow will block changes.
+    } catch (_) {
+      // Offline / rules — connect still enforces on next successful claim.
+    }
+  }
+
+  /// Reserves [login] for the signed-in user. Throws if another uid owns it.
+  Future<void> claimGithubLogin(String login) async {
+    final user = _requireUser();
+    final trimmed = login.trim();
+    final key = normalizeGithubLogin(trimmed);
+    if (key.isEmpty) return;
+
+    final other = await findOtherGithubClaimOwner(trimmed);
+    if (other != null) {
+      throw const GithubAlreadyClaimedException();
+    }
+
+    final ref = _claimDoc(key);
+    await _firestore.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      if (snap.exists) {
+        final owner = snap.data()?['uid'] as String?;
+        if (owner != null && owner.isNotEmpty && owner != user.uid) {
+          throw const GithubAlreadyClaimedException();
+        }
+      }
+      tx.set(ref, {
+        'uid': user.uid,
+        'login': trimmed,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
   }
 
   Future<Profile> fetch() async {
@@ -48,20 +113,24 @@ class ProfileRemoteDataSource {
     final profileMap = data['profile'];
     if (profileMap is! Map) return Profile.empty(name: fallbackName);
 
-    return ProfileModel.fromMap(
+    final profile = ProfileModel.fromMap(
       Map<String, dynamic>.from(profileMap),
       fallbackName: fallbackName,
     );
+    await ensureGithubClaimForProfile(profile);
+    return profile;
   }
 
   Future<Profile> save(Profile profile) async {
     final user = _requireUser();
+    final githubLogin = profile.githubUsername.trim();
     // Canonical skills live under profile.skills; mirror top-level for matching.
     await _doc(user.uid)
         .set({
           'profile': ProfileModel.toMap(profile),
           'skills': profile.skills,
           'declaredSkills': profile.skills,
+          if (githubLogin.isNotEmpty) 'githubLogin': githubLogin,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true))
         .timeout(

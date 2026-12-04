@@ -30,18 +30,13 @@ class AnalyticsExplorerCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Explore your analytics',
+            'By period',
             style: textTheme.titleMedium?.copyWith(
               color: ds.textPrimary,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Select a period to compare your contributions.',
-            style: textTheme.bodySmall?.copyWith(color: ds.textMuted),
-          ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
             spacing: AppSpacing.sm,
             runSpacing: AppSpacing.sm,
@@ -60,40 +55,35 @@ class AnalyticsExplorerCard extends StatelessWidget {
               Expanded(
                 child: _MetricTile(
                   value: stats.prsMerged,
-                  label: 'Pull requests merged',
+                  label: 'PRs merged',
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: _MetricTile(
                   value: stats.commits,
-                  label: 'Commits pushed',
+                  label: 'Commits',
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
               Expanded(
                 child: _MetricTile(
                   value: stats.reviews,
-                  label: 'Reviews completed',
+                  label: 'Reviews',
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: _MetricTile(
                   value: stats.activeProjects,
-                  label: 'Active projects',
+                  label: 'Active repos',
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'GitHub activity · ${period.longLabel}',
-            style: textTheme.bodySmall?.copyWith(color: ds.textMuted),
           ),
         ],
       ),
@@ -113,9 +103,13 @@ class _MetricTile extends StatelessWidget {
     final ds = context.ds;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        color: ds.surfaceAlt.withValues(alpha: 0.45),
         border: Border.all(color: ds.border),
       ),
       child: Column(
@@ -127,17 +121,20 @@ class _MetricTile extends StatelessWidget {
             curve: AppAnimations.emphasized,
             builder: (_, v, _) => Text(
               '$v',
-              style: textTheme.headlineMedium?.copyWith(
+              style: textTheme.headlineSmall?.copyWith(
                 color: AppColors.teal,
                 fontWeight: FontWeight.w800,
-                fontSize: 26,
+                fontSize: 22,
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: textTheme.bodySmall?.copyWith(color: ds.textMuted),
+            style: textTheme.bodySmall?.copyWith(
+              color: ds.textMuted,
+              fontSize: 11.5,
+            ),
           ),
         ],
       ),

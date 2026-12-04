@@ -76,8 +76,8 @@ class GithubProfileRemoteDataSource {
           : login;
       final githubBio = _cleanBio(user['bio'] as String?);
 
-      final languageCounts = await _languageCounts(canonical, token: token);
-      final percents = _toPercents(languageCounts);
+      final reposScan = await _reposScan(canonical, token: token);
+      final percents = _toPercents(reposScan.languageCounts);
       final languages = percents.keys.toList(growable: false);
 
       final contributions = await _contributionsLastYear(
@@ -95,6 +95,7 @@ class GithubProfileRemoteDataSource {
         commitsLastYear: contributions.commits,
         bioSuggestion: bioSuggestion,
         activity: contributions.activity,
+        topRepositories: reposScan.topRepositories,
       );
     } on GithubProfileException {
       rethrow;
@@ -118,11 +119,14 @@ class GithubProfileRemoteDataSource {
     await _onInvalidToken?.call();
   }
 
-  Future<Map<String, int>> _languageCounts(
+  static const _topRepoLimit = 20;
+
+  Future<_ReposScan> _reposScan(
     String login, {
     required String token,
   }) async {
     final counts = <String, int>{};
+    final topRepos = <String>[];
     var page = 1;
 
     while (page <= 3) {
@@ -142,6 +146,12 @@ class GithubProfileRemoteDataSource {
 
       for (final item in payload) {
         if (item is! Map<String, dynamic>) continue;
+        if (topRepos.length < _topRepoLimit) {
+          final fullName = (item['full_name'] as String?)?.trim();
+          if (fullName != null && fullName.isNotEmpty) {
+            topRepos.add('github.com/$fullName');
+          }
+        }
         final language = item['language'];
         if (language is! String || language.trim().isEmpty) continue;
         final name = language.trim();
@@ -152,7 +162,10 @@ class GithubProfileRemoteDataSource {
       page++;
     }
 
-    return counts;
+    return _ReposScan(
+      languageCounts: counts,
+      topRepositories: topRepos,
+    );
   }
 
   Future<_ContributionStats> _contributionsLastYear(
@@ -164,7 +177,58 @@ class GithubProfileRemoteDataSource {
       if (graphql != null) return graphql;
     }
     final commits = await _commitsViaSearch(login, token: token);
-    return _ContributionStats(commits: commits, activity: const []);
+    final activity = await _activityFromPublicEvents(login, token: token);
+    return _ContributionStats(commits: commits, activity: activity);
+  }
+
+  /// Best-effort heatmap from recent public events when GraphQL isn't available.
+  Future<List<List<int>>> _activityFromPublicEvents(
+    String login, {
+    required String token,
+  }) async {
+    final dayCounts = <String, int>{};
+    for (var page = 1; page <= 3; page++) {
+      final response = await _get(
+        Uri.https('api.github.com', '/users/$login/events/public', {
+          'per_page': '100',
+          'page': '$page',
+        }),
+        token: token,
+      );
+      if (response.statusCode != 200) break;
+      final payload = jsonDecode(utf8.decode(response.bodyBytes));
+      if (payload is! List || payload.isEmpty) break;
+
+      for (final item in payload) {
+        if (item is! Map<String, dynamic>) continue;
+        final created = item['created_at'] as String?;
+        if (created == null || created.isEmpty) continue;
+        final day = created.split('T').first;
+        dayCounts[day] = (dayCounts[day] ?? 0) + 1;
+      }
+      if (payload.length < 100) break;
+    }
+    if (dayCounts.isEmpty) return const [];
+
+    final today = DateTime.now().toUtc();
+    final start = DateTime.utc(today.year, today.month, today.day)
+        .subtract(Duration(days: Profile.maxWeeks * Profile.days - 1));
+    final flat = <int>[];
+    for (var i = 0; i < Profile.maxWeeks * Profile.days; i++) {
+      final d = start.add(Duration(days: i));
+      final key =
+          '${d.year.toString().padLeft(4, '0')}-'
+          '${d.month.toString().padLeft(2, '0')}-'
+          '${d.day.toString().padLeft(2, '0')}';
+      flat.add(_intensity(dayCounts[key] ?? 0));
+    }
+    return List.generate(
+      Profile.maxWeeks,
+      (w) => List.generate(
+        Profile.days,
+        (d) => flat[w * Profile.days + d],
+      ),
+    );
   }
 
   Future<_ContributionStats?> _commitsViaGraphql(
@@ -403,6 +467,16 @@ query($login: String!) {
         )
         .timeout(_timeout);
   }
+}
+
+class _ReposScan {
+  const _ReposScan({
+    required this.languageCounts,
+    required this.topRepositories,
+  });
+
+  final Map<String, int> languageCounts;
+  final List<String> topRepositories;
 }
 
 class _ContributionStats {

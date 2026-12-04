@@ -7,7 +7,8 @@ abstract class Failure {
 /// Offline, timeout, or `network-request-failed`.
 final class NetworkFailure extends Failure {
   const NetworkFailure([
-    super.message = 'Network error. Check your connection',
+    super.message =
+        'No internet connection. Check Wi‑Fi or mobile data and try again.',
   ]);
 }
 

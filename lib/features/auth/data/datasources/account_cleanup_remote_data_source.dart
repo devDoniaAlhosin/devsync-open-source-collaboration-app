@@ -56,6 +56,7 @@ class AccountCleanupRemoteDataSource {
     'views.viewerId',
     'users.notifications',
     'users.fcmTokens',
+    'githubClaims.uid',
     'users.doc',
   ];
 
@@ -96,6 +97,13 @@ class AccountCleanupRemoteDataSource {
     );
     await _runStep(
       () => _deleteSubcollection(trimmed, FirestoreCollections.fcmTokens),
+    );
+    await _runStep(
+      () => _deleteByField(
+        FirestoreCollections.githubClaims,
+        'uid',
+        trimmed,
+      ),
     );
     await _runStep(() => _deleteUserDoc(trimmed));
   }

@@ -100,6 +100,7 @@ class ProfileCubit extends Cubit<ProfileState> {
     required List<LanguageShare> languages,
     String? bioSuggestion,
     List<List<int>> activity = const [],
+    List<String> topRepositories = const [],
   }) async {
     if (state is ProfileLoading) return; // ignore double taps
     emit(const ProfileLoading());
@@ -111,6 +112,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         languages: languages,
         bioSuggestion: bioSuggestion,
         activity: activity,
+        topRepositories: topRepositories,
       ),
     );
     switch (result) {

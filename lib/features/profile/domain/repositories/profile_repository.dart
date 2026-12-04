@@ -19,5 +19,6 @@ abstract class ProfileRepository {
     required List<LanguageShare> languages,
     String? bioSuggestion,
     List<List<int>> activity = const [],
+    List<String> topRepositories = const [],
   });
 }

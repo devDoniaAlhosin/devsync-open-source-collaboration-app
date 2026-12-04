@@ -60,4 +60,30 @@ void main() {
 
     expect(cubit.state, const LoginInitial());
   });
+
+  test('network failure on Google shows LoginFailure', () async {
+    repository.signInResult = const FailureResult(NetworkFailure());
+
+    await cubit.signInWithGoogle();
+
+    expect(
+      cubit.state,
+      const LoginFailure(
+        'No internet connection. Check Wi‑Fi or mobile data and try again.',
+      ),
+    );
+  });
+
+  test('network failure on GitHub shows LoginFailure', () async {
+    repository.signInResult = const FailureResult(NetworkFailure());
+
+    await cubit.signInWithGitHub();
+
+    expect(
+      cubit.state,
+      const LoginFailure(
+        'No internet connection. Check Wi‑Fi or mobile data and try again.',
+      ),
+    );
+  });
 }

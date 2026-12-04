@@ -59,7 +59,7 @@ class ProfileStatCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
         child: DsCard(
           padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.xl,
+            vertical: AppSpacing.lg,
             horizontal: AppSpacing.sm,
           ),
           borderRadius: AppSpacing.radiusXl,

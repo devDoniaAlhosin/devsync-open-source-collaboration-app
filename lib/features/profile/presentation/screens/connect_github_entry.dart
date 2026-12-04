@@ -116,6 +116,7 @@ class _ConnectGithubEntryState extends State<ConnectGithubEntry> {
                 languages: _toLanguageShares(result),
                 bioSuggestion: result.bioSuggestion,
                 activity: result.activity,
+                topRepositories: result.topRepositories,
               ),
             );
           },

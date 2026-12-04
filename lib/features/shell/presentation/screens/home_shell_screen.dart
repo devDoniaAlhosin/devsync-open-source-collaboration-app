@@ -137,7 +137,6 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   onOpenProfile: () => setState(() => _index = 4),
                 ),
                 ProjectsShell(
-                  showBottomNav: false,
                   initialTab: _index == 2 ? 1 : 0,
                   onMenuPressed: _openDrawer,
                 ),

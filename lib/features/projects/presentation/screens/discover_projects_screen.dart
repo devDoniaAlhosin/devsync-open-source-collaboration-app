@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/icons/app_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/ds_item_enter.dart';
-import '../../../../core/widgets/ds_page_header.dart';
 import '../../../requests/presentation/collaboration_request_flow.dart';
 import '../../domain/entities/project.dart';
 import '../../project_layout.dart';
@@ -147,43 +146,52 @@ class _DiscoverProjectsScreenState extends State<DiscoverProjectsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DsPageHeader(
-                      style: DsPageHeaderStyle.page,
-                      title: 'Discover',
-                      eyebrow: '${projects.length} listed',
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 7,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${projects.length} listed',
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color: context.ds.textMuted,
+                                  fontSize: 11.5,
+                                ),
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: context.ds.surface.withValues(alpha: 0.58),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: context.ds.border),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: context.ds.surface.withValues(alpha: 0.58),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: context.ds.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                AppIcons.sparkle,
+                                size: 13,
+                                color: AppColors.teal,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'Smart match',
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontSize: 11,
+                                      color: context.ds.textPrimary,
+                                      letterSpacing: 0,
+                                    ),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              AppIcons.sparkle,
-                              size: 13,
-                              color: AppColors.teal,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Smart match',
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    fontSize: 11,
-                                    color: context.ds.textPrimary,
-                                    letterSpacing: 0,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     ProjectSearchField(
                       controller: _searchController,
                       onChanged: (value) => setState(() {

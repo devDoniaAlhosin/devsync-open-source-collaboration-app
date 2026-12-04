@@ -5,19 +5,21 @@ import '../../../../core/icons/app_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/ds_button.dart';
+import '../../../../core/widgets/ds_empty_state.dart';
 import '../../../../core/widgets/ds_icon.dart';
 import '../../../../core/widgets/ds_item_enter.dart';
-import '../../../../core/widgets/ds_page_header.dart';
 import '../../../../core/widgets/ds_toast.dart';
 import '../../domain/entities/project.dart';
 import '../../domain/entities/project_stats.dart';
 import '../../project_layout.dart';
 import '../cubit/projects_cubit.dart';
-import '../widgets/project_action_button.dart';
 import '../widgets/metric_tile.dart';
 import '../widgets/owner_project_card.dart';
+import '../widgets/project_action_button.dart';
+import '../widgets/project_filter_bar.dart';
+import '../widgets/project_search_field.dart';
 
-class MyProjectsScreen extends StatelessWidget {
+class MyProjectsScreen extends StatefulWidget {
   const MyProjectsScreen({
     required this.onOpenProject,
     required this.onEditProject,
@@ -30,6 +32,72 @@ class MyProjectsScreen extends StatelessWidget {
   final VoidCallback onCreateProject;
 
   @override
+  State<MyProjectsScreen> createState() => _MyProjectsScreenState();
+}
+
+class _MyProjectsScreenState extends State<MyProjectsScreen> {
+  final _searchController = TextEditingController();
+  OwnedProjectFilter _filter = OwnedProjectFilter.all;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<Project> _visible(List<Project> owned) {
+    final tokens = _query
+        .trim()
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList(growable: false);
+
+    final filtered = owned.where((project) {
+      switch (_filter) {
+        case OwnedProjectFilter.all:
+          break;
+        case OwnedProjectFilter.needsHelp:
+          if (project.requiredContributors <= 0) return false;
+        case OwnedProjectFilter.hasRequests:
+          if (project.requestsCount <= 0) return false;
+        case OwnedProjectFilter.mostViewed:
+          break;
+      }
+
+      if (tokens.isEmpty) return true;
+      final hay = [
+        project.title,
+        project.description,
+        project.githubUrl,
+        project.cleanGithubUrl,
+        ...project.techStack,
+      ].join(' ').toLowerCase();
+      return tokens.every(hay.contains);
+    }).toList();
+
+    switch (_filter) {
+      case OwnedProjectFilter.all:
+        filtered.sort((a, b) {
+          final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+          return bDate.compareTo(aDate);
+        });
+      case OwnedProjectFilter.needsHelp:
+        filtered.sort(
+          (a, b) => b.requiredContributors.compareTo(a.requiredContributors),
+        );
+      case OwnedProjectFilter.hasRequests:
+        filtered.sort((a, b) => b.requestsCount.compareTo(a.requestsCount));
+      case OwnedProjectFilter.mostViewed:
+        filtered.sort((a, b) => b.viewsCount.compareTo(a.viewsCount));
+    }
+
+    return filtered;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return BlocBuilder<ProjectsCubit, ProjectsState>(
       builder: (context, state) {
@@ -37,6 +105,7 @@ class MyProjectsScreen extends StatelessWidget {
         final owned = loaded?.ownedProjects ?? const <Project>[];
         final stats = loaded?.stats ?? const <String, ProjectStats>{};
         final joinedContributors = loaded?.joinedContributors ?? 0;
+        final visible = _visible(owned);
 
         final views = owned.fold<int>(
           0,
@@ -65,70 +134,108 @@ class MyProjectsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      DsPageHeader(
-                        style: DsPageHeaderStyle.page,
-                        title: 'Projects',
-                        eyebrow: '${owned.length} listed',
+                      Text(
+                        owned.isEmpty
+                            ? 'None listed'
+                            : '${visible.length} of ${owned.length} shown',
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: context.ds.textMuted,
+                              fontSize: 11.5,
+                            ),
                       ),
-                        const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: MetricTile(
-                                value: '$views',
-                                label: 'Views',
-                              ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: MetricTile(
+                              value: '$views',
+                              label: 'Views',
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: MetricTile(
-                                value: '$requests',
-                                label: 'Requests',
-                              ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: MetricTile(
+                              value: '$requests',
+                              label: 'Requests',
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: MetricTile(
-                                value: '$joinedContributors',
-                                label: 'Joined',
-                              ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: MetricTile(
+                              value: '$joinedContributors',
+                              label: 'Joined',
                             ),
-                          ],
+                          ),
+                        ],
+                      ),
+                      if (owned.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        ProjectSearchField(
+                          controller: _searchController,
+                          hint: 'Search your projects',
+                          onChanged: (value) => setState(() => _query = value),
                         ),
-                        const SizedBox(height: 20),
-                        if (owned.isEmpty)
-                          _EmptyOwnedState(onCreate: onCreateProject)
-                        else
-                          LayoutBuilder(
-                            builder: (context, listConstraints) {
-                              if (listConstraints.maxWidth >= 860) {
-                                final cardWidth =
-                                    (listConstraints.maxWidth - 16) / 2;
-                                return Wrap(
-                                  spacing: 16,
-                                  runSpacing: 16,
-                                  children: [
-                                    for (final project in owned)
-                                      SizedBox(
-                                        width: cardWidth,
-                                        child: _card(context, project, stats),
-                                      ),
-                                  ],
-                                );
-                              }
-                              return Column(
+                        const SizedBox(height: 12),
+                        OwnedProjectFilterBar(
+                          selected: _filter,
+                          onSelected: (value) =>
+                              setState(() => _filter = value),
+                        ),
+                      ],
+                      const SizedBox(height: 18),
+                      if (owned.isEmpty)
+                        _EmptyOwnedState(onCreate: widget.onCreateProject)
+                      else if (visible.isEmpty)
+                        DsEmptyState(
+                          icon: AppIcons.search,
+                          title: 'No matching projects',
+                          message:
+                              'Try another search or filter, or clear to see all listed projects.',
+                          actionLabel: 'Clear filters',
+                          onAction: () {
+                            _searchController.clear();
+                            setState(() {
+                              _query = '';
+                              _filter = OwnedProjectFilter.all;
+                            });
+                          },
+                        )
+                      else
+                        LayoutBuilder(
+                          builder: (context, listConstraints) {
+                            if (listConstraints.maxWidth >= 860) {
+                              final cardWidth =
+                                  (listConstraints.maxWidth - 16) / 2;
+                              return Wrap(
+                                spacing: 16,
+                                runSpacing: 16,
                                 children: [
-                                  for (var i = 0; i < owned.length; i++) ...[
-                                    if (i > 0) const SizedBox(height: 14),
-                                    DsItemEnter(
-                                      index: i,
-                                      child: _card(context, owned[i], stats),
+                                  for (final project in visible)
+                                    SizedBox(
+                                      width: cardWidth,
+                                      child: _card(context, project, stats),
                                     ),
-                                  ],
                                 ],
                               );
-                            },
-                          ),
+                            }
+                            return Column(
+                              children: [
+                                for (var i = 0; i < visible.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 14),
+                                  DsItemEnter(
+                                    index: i,
+                                    child: _card(
+                                      context,
+                                      visible[i],
+                                      stats,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
+                        ),
                     ],
                   ),
                 ),
@@ -149,8 +256,8 @@ class MyProjectsScreen extends StatelessWidget {
       project: project,
       weeklyViews:
           stats[project.id]?.weeklyViews ?? const [0, 0, 0, 0, 0, 0, 0],
-      onTap: () => onOpenProject(project),
-      onEdit: () => onEditProject(project),
+      onTap: () => widget.onOpenProject(project),
+      onEdit: () => widget.onEditProject(project),
       onDelete: () => _confirmDelete(context, project),
     );
   }
@@ -278,4 +385,3 @@ class _DeleteProjectDialog extends StatelessWidget {
     );
   }
 }
-
