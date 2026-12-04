@@ -63,14 +63,10 @@ class RequestsRemoteDataSource {
       if (user == null) return Stream.value(false);
       return _requests
           .where('ownerId', isEqualTo: user.uid)
+          .where('status', whereIn: const ['pending', 'isNew'])
+          .limit(1)
           .snapshots()
-          .map((snapshot) {
-            for (final doc in snapshot.docs) {
-              final status = doc.data()['status'];
-              if (status == 'pending' || status == 'isNew') return true;
-            }
-            return false;
-          });
+          .map((snapshot) => snapshot.docs.isNotEmpty);
     });
   }
 
@@ -122,6 +118,13 @@ class RequestsRemoteDataSource {
         .collection(FirestoreCollections.projects)
         .doc(projectId);
 
+    final authUser = _auth.currentUser;
+    final resolvedDisplayName = item.displayName.trim().isNotEmpty
+        ? item.displayName.trim()
+        : (authUser?.displayName?.trim().isNotEmpty == true
+              ? authUser!.displayName!.trim()
+              : (authUser?.email?.split('@').first ?? 'Contributor'));
+
     final model = RequestModel(
       id: requestId,
       projectId: projectId,
@@ -133,7 +136,7 @@ class RequestsRemoteDataSource {
       status: RequestStatus.pending,
       type: RequestType.sent,
       message: item.message,
-      displayName: item.displayName,
+      displayName: resolvedDisplayName,
       targetName: item.targetName,
       matchPercent: item.matchPercent,
       matchSummary: item.matchSummary,

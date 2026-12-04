@@ -406,6 +406,10 @@ void _registerRequests() {
         notifyRemoteDataSource: getIt.isRegistered<NotifyRemoteDataSource>()
             ? getIt<NotifyRemoteDataSource>()
             : null,
+        notificationsRemoteDataSource:
+            getIt.isRegistered<NotificationsRemoteDataSource>()
+            ? getIt<NotificationsRemoteDataSource>()
+            : null,
       ),
     )
     ..registerLazySingleton(() => GetRequests(getIt()))

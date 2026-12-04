@@ -94,6 +94,11 @@ class FcmService {
     return settings.authorizationStatus;
   }
 
+  /// Re-save token after login when OS permission is already granted.
+  Future<void> ensureRegisteredForCurrentUser() async {
+    await _registerIfAuthorized(FirebaseMessaging.instance);
+  }
+
   Future<void> _registerIfAuthorized(FirebaseMessaging messaging) async {
     final settings = await messaging.getNotificationSettings();
     if (_isAuthorized(settings.authorizationStatus)) {

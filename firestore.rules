@@ -11,11 +11,49 @@ service cloud.firestore {
           && request.auth.uid == userId;
       }
 
-      // Inbox docs are created by Admin (Vercel /notify). Owner may read/mark.
+      // Inbox: Admin (/notify) or peer after a real request event (client fallback).
       match /notifications/{notificationId} {
+        function validInboxCreate() {
+          let data = request.resource.data;
+          let reqPath = /databases/$(database)/documents/requests/$(data.requestId);
+          return data.keys().hasOnly([
+              'title', 'body', 'type', 'read', 'createdAt', 'requestId', 'projectId'
+            ])
+            && data.title is string
+            && data.title.size() > 0
+            && data.title.size() <= 120
+            && data.body is string
+            && data.body.size() <= 280
+            && data.type in [
+              'request_received',
+              'request_accepted',
+              'request_declined'
+            ]
+            && data.read == false
+            && data.createdAt == request.time
+            && data.requestId is string
+            && data.requestId.size() > 0
+            && data.projectId is string
+            && exists(reqPath)
+            && (
+              (
+                data.type == 'request_received'
+                && get(reqPath).data.senderId == request.auth.uid
+                && get(reqPath).data.ownerId == userId
+              )
+              || (
+                data.type in ['request_accepted', 'request_declined']
+                && get(reqPath).data.ownerId == request.auth.uid
+                && get(reqPath).data.senderId == userId
+              )
+            );
+        }
+
         allow read, update, delete: if request.auth != null
           && request.auth.uid == userId;
-        allow create: if false;
+        allow create: if request.auth != null
+          && request.auth.uid != userId
+          && validInboxCreate();
       }
     }
 

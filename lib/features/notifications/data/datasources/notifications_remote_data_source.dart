@@ -57,6 +57,36 @@ class NotificationsRemoteDataSource {
     });
   }
 
+  /// Writes an inbox item for [recipientUid] (peer write; rules enforce linkage).
+  Future<void> createInboxItem({
+    required String recipientUid,
+    required String type,
+    required String title,
+    required String body,
+    required String requestId,
+    required String projectId,
+  }) async {
+    final recipient = recipientUid.trim();
+    final id = requestId.trim();
+    if (recipient.isEmpty || id.isEmpty) return;
+    if (_auth.currentUser == null) return;
+
+    await _firestore
+        .collection(FirestoreCollections.users)
+        .doc(recipient)
+        .collection(FirestoreCollections.notifications)
+        .doc('${id}_$type')
+        .set({
+          'title': title.trim().isEmpty ? 'Notification' : title.trim(),
+          'body': body.trim(),
+          'type': type.trim(),
+          'read': false,
+          'createdAt': FieldValue.serverTimestamp(),
+          'requestId': id,
+          'projectId': projectId.trim(),
+        });
+  }
+
   AppNotification _fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
     final created = data['createdAt'];
