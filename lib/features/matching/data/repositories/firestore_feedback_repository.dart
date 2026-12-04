@@ -66,16 +66,27 @@ class FirestoreFeedbackRepository implements FeedbackRepository {
 
       return Success(records);
     } on FirebaseException catch (e) {
-      return FailureResult(
-        NetworkFailure('Could not load feedback: ${e.message ?? e.code}'),
-      );
+      return switch (e.code) {
+        'permission-denied' => const FailureResult(PermissionFailure()),
+        'unauthenticated' => const FailureResult(
+          AuthFailure('Sign in to load feedback.'),
+        ),
+        'unavailable' ||
+        'deadline-exceeded' ||
+        'network-request-failed' => const FailureResult(
+          NetworkFailure('Could not load feedback. Check your connection.'),
+        ),
+        _ => const FailureResult(
+          UnexpectedFailure('Could not load matching feedback. Please retry.'),
+        ),
+      };
     } on TimeoutException {
       return const FailureResult(
         NetworkFailure('Feedback is taking too long. Check your connection.'),
       );
-    } catch (e) {
-      return FailureResult(
-        UnexpectedFailure('Unexpected error loading feedback: $e'),
+    } catch (_) {
+      return const FailureResult(
+        UnexpectedFailure('Could not load matching feedback. Please retry.'),
       );
     }
   }

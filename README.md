@@ -398,8 +398,8 @@ Manual test scenarios for Phase 6 are tracked in this sheet: [DevSync Phase 6 te
 Firebase Auth + Firestore and the Vercel DevSync API are **required for product features**. Matching Gemini is **not fully wired** yet (API stub + Flutter mock). When configuring:
 
 1. Create or join the team Firebase project (Auth + Firestore; **no Cloud Functions** — stay on Spark)
-2. Add Android apps for Free and Pro flavors (separate application IDs)
-3. Place platform config files as directed by the team (never commit secrets or LLM API keys)
+2. Register the Android application ID from `android/app/build.gradle.kts` in Firebase (Free and Pro currently share the same ID)
+3. For Android Google Services resources, place the project’s `google-services.json` in `android/app/` (or the matching flavor directory under `android/app/src/`). The file is intentionally ignored by Git. Without it, local builds skip the Google Services Gradle plugin and initialize Firebase from `lib/firebase_options.dart`; features needing Google Services-generated Android resources require the config file.
 4. Use sibling repo **`devsync_backend`** for OTP / email / matching. Production: [`https://devsync-backend-two.vercel.app`](https://devsync-backend-two.vercel.app). Flutter defaults to that host; override with `--dart-define=DEVSYNC_API_BASE=...` or `--dart-define=DEVSYNC_API_LOCAL=true` for local `npm run dev`
 5. Put `GEMINI_API_KEY` only in Vercel (or local `.env` for the backend) — never in the Flutter app or this repo
 6. Configure GitHub API access according to the team’s agreed approach (public data only; respect rate limits)
@@ -407,9 +407,9 @@ Firebase Auth + Firestore and the Vercel DevSync API are **required for product 
 
 Exact project IDs, package names, and credentials are shared privately within the team — they are intentionally omitted from this README.
 
-### Flavors and release builds (planned)
+### Flavors and release builds
 
-Free and Pro flavors (own app ID, icon, and Firebase config) and obfuscated release / App Bundle commands will be documented here once the flavor Gradle setup lands (Yousef: shell/flavors; Saga: signed obfuscated builds + install link). A short install guide will be added to this README with the first release build. Until then, use the default `flutter run` / `flutter build apk` workflow on the scaffold.
+The `free` flavor is the default, so `flutter run` and `flutter build apk` build it without extra flags. To run or build Pro, use `--flavor pro --dart-define=FLAVOR=pro`. You can explicitly select Free with `--flavor free --dart-define=FLAVOR=free`.
 
 **Performance targets (from requirements / feature summaries):** cold start ≤ 3 s (NFR-02); match response ≤ 5 s for 95% (NFR-01); FCM delivery ≤ 10 s for 95% (NFR-03).
 

@@ -12,9 +12,8 @@ import 'firebase_options.dart';
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Android auto-inits Firebase via google-services.json before Dart runs.
-  // Dart often still sees apps as empty, then initializeApp throws
-  // [core/duplicate-app] and never reaches runApp → stuck on splash.
+  // Use Dart options when google-services.json is not installed; native
+  // configuration may already have initialized Firebase on configured builds.
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,

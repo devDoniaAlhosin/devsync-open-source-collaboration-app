@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'match_feedback_action.dart';
+
 class FeedbackRecord extends Equatable {
   const FeedbackRecord({
     required this.id,
@@ -20,8 +22,8 @@ class FeedbackRecord extends Equatable {
 
   final String? promptVersion;
 
-  bool get isLike => action == 'like';
-  bool get isSkip => action == 'skip';
+  bool get isLike => action == MatchFeedbackAction.like.name;
+  bool get isSkip => action == MatchFeedbackAction.skip.name;
 
   @override
   List<Object?> get props => [

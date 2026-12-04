@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/usecase/usecase.dart';
@@ -120,16 +119,9 @@ class MatchingCubit extends Cubit<MatchingState> {
 
     final getMatchingAnalytics = _getMatchingAnalyticsUseCase;
     if (getMatchingAnalytics == null) {
-      final computed = analytics;
-      // Sample chart only in debug when the user has no feedback yet.
-      final effective = computed.isEmpty
-          ? (kDebugMode
-                ? MatchingAnalytics.demoAnalytics
-                : computed)
-          : computed;
       emit(
         state.copyWith(
-          analytics: effective,
+          analytics: analytics,
           isLoadingAnalytics: false,
           clearAnalyticsError: true,
         ),
@@ -142,11 +134,10 @@ class MatchingCubit extends Cubit<MatchingState> {
       final result = await getMatchingAnalytics();
       if (isClosed) return;
       result.fold(
-        (_) => emit(
+        (failure) => emit(
           state.copyWith(
             isLoadingAnalytics: false,
-            analyticsErrorMessage:
-                'Could not load your insights. Please try again.',
+            analyticsErrorMessage: failure.message,
           ),
         ),
         (analytics) => emit(

@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:devsync_open_source_collaboration_app/core/error/failures.dart'
+    show PermissionFailure;
+import 'package:devsync_open_source_collaboration_app/core/result/result.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/liked_matches_local_data_source.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/matching_local_data_source.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/matching_remote_data_source.dart';
@@ -6,9 +11,14 @@ import 'package:devsync_open_source_collaboration_app/features/matching/data/mod
 import 'package:devsync_open_source_collaboration_app/features/matching/data/models/match_response_model.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/data/repositories/matching_repository_impl.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/matching_priority.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/feedback_record.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/user_profile.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/failures/matching_failures.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/repositories/feedback_repository.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/repositories/matching_profile_repository.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_matching_analytics_usecase.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_ranked_matches_usecase.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_user_feedback_usecase.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/cubit/matching_cubit.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/screens/ai_analytics_screen.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/screens/match_feed_screen.dart';
@@ -104,10 +114,32 @@ class _CountingRemoteDataSource implements MatchingRemoteDataSource {
   void close() {}
 }
 
+class _ControlledFeedbackRepository implements FeedbackRepository {
+  _ControlledFeedbackRepository(this.result);
+
+  final Future<Result<List<FeedbackRecord>>> result;
+
+  @override
+  Future<Result<List<FeedbackRecord>>> getUserFeedback() => result;
+}
+
+class _TestMatchingProfileRepository implements MatchingProfileRepository {
+  @override
+  String? get currentUserId => _testProfile.uid;
+
+  @override
+  Future<Result<UserProfile>> getProfile() async => const Success(_testProfile);
+
+  @override
+  Future<Result<UserProfile>> updateDeclaredSkills(List<String> skills) async =>
+      const Success(_testProfile);
+}
+
 MatchingCubit _buildCubit({
   MatchingRemoteDataSource? remoteDataSource,
   UserProfile? profile,
   LikedMatchesDataSource? likedMatchesDataSource,
+  GetMatchingAnalyticsUseCase? getMatchingAnalyticsUseCase,
 }) {
   final repository = MatchingRepositoryImpl(
     remoteDataSource: remoteDataSource ?? _DefaultRemoteDataSource(),
@@ -119,6 +151,7 @@ MatchingCubit _buildCubit({
         likedMatchesDataSource ?? InMemoryLikedMatchesDataSource(),
     getRankedMatchesUseCase: GetRankedMatchesUseCase(repository),
     profile: profile ?? _testProfile,
+    getMatchingAnalyticsUseCase: getMatchingAnalyticsUseCase,
   );
 }
 
@@ -422,7 +455,7 @@ void main() {
     });
 
     testWidgets(
-      'AiAnalyticsScreen shows demo analytics when user has zero ratings',
+      'AiAnalyticsScreen shows the real empty state when user has zero ratings',
       (tester) async {
         await tester.runAsync(() async {
           await cubit.loadInitialData();
@@ -433,10 +466,107 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // With zero real ratings the screen falls back to demoAnalytics
-        // (spec: "Data today: MatchingAnalytics.demoAnalytics").
-        expect(find.text('Recommendation insights'), findsOneWidget);
-        expect(find.text('Matches rated'), findsOneWidget);
+        expect(find.text('Rate matches to see insights'), findsOneWidget);
+        expect(find.text('Recommendation insights'), findsNothing);
+        expect(find.text('18'), findsNothing);
+        expect(find.text('Refresh'), findsOneWidget);
+      },
+    );
+
+    testWidgets('analytics shows loading and user-safe Firestore errors', (
+      tester,
+    ) async {
+      final completer = Completer<Result<List<FeedbackRecord>>>();
+      final analyticsUseCase = GetMatchingAnalyticsUseCase(
+        getUserFeedback: GetUserFeedbackUseCase(
+          _ControlledFeedbackRepository(completer.future),
+        ),
+        profileRepository: _TestMatchingProfileRepository(),
+      );
+      final analyticsCubit = _buildCubit(
+        getMatchingAnalyticsUseCase: analyticsUseCase,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(home: AiAnalyticsScreen(cubit: analyticsCubit)),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+      completer.complete(const FailureResult(PermissionFailure()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not load insights'), findsOneWidget);
+      expect(find.text('You do not have permission'), findsOneWidget);
+
+      await analyticsCubit.close();
+    });
+
+    testWidgets(
+      'analytics tuning is local until refining and does not generate matches',
+      (tester) async {
+        final remote = _CountingRemoteDataSource(
+          const MatchResponseModel(
+            promptVersion: 'v1',
+            matches: [
+              MatchItemModel(
+                projectId: 'analytics-project',
+                projectName: 'Analytics project',
+                description: 'Project for analytics test.',
+                githubUrl: 'https://github.com/test/analytics',
+                neededSkills: ['Flutter', 'Dart'],
+                score: 90,
+                reason: 'Matches declared skills.',
+              ),
+            ],
+          ),
+        );
+        final matchingCubit = _buildCubit(remoteDataSource: remote);
+        await matchingCubit.loadInitialData();
+        await matchingCubit.performDeckAction(
+          matchingCubit.state.matches.first,
+          MatchSwipeAction.request,
+        );
+
+        Object? receivedArguments;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AiAnalyticsScreen(cubit: matchingCubit),
+            onGenerateRoute: (settings) {
+              receivedArguments = settings.arguments;
+              return MaterialPageRoute<void>(
+                builder: (_) => const Scaffold(body: Text('AI Studio route')),
+              );
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Beginner-friendly'));
+        await tester.tap(find.text('Beginner-friendly'));
+        await tester.pumpAndSettle();
+        expect(
+          matchingCubit.state.preferences.priority,
+          MatchingPriority.skills,
+        );
+        expect(matchingCubit.state.preferences.prompt, isEmpty);
+        expect(remote.callCount, 1);
+
+        await tester.ensureVisible(find.text('Refine AI prompt'));
+        await tester.tap(find.text('Refine AI prompt'));
+        await tester.pumpAndSettle();
+
+        expect(receivedArguments, same(matchingCubit));
+        expect(
+          matchingCubit.state.preferences.priority,
+          MatchingPriority.beginnerFriendly,
+        );
+        expect(
+          matchingCubit.state.preferences.prompt,
+          contains('beginner-friendly'),
+        );
+        expect(remote.callCount, 1);
+
+        await matchingCubit.close();
       },
     );
   });

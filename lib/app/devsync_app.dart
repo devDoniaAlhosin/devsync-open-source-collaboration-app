@@ -27,6 +27,7 @@ import '../features/matching/presentation/screens/ai_matching_studio_screen.dart
 import '../features/matching/presentation/screens/liked_matches_screen.dart';
 import '../features/matching/presentation/screens/match_feed_screen.dart';
 import '../features/matching/presentation/screens/prompt_quality_screen.dart';
+import '../features/matching/presentation/cubit/matching_cubit.dart';
 import '../features/matching/presentation/screens/project_details_screen.dart'
     as match_details;
 import '../features/requests/presentation/screens/connected_celebration_screen.dart';
@@ -204,10 +205,7 @@ class _DevSyncAppState extends State<DevSyncApp> {
 
     if (!getIt.isRegistered<AuthCubit>()) return app;
 
-    return BlocProvider.value(
-      value: getIt<AuthCubit>(),
-      child: app,
-    );
+    return BlocProvider.value(value: getIt<AuthCubit>(), child: app);
   }
 
   /// Named pushes use [DsFadePageRoute] (proto `motion-enter` feel).
@@ -237,12 +235,13 @@ class _DevSyncAppState extends State<DevSyncApp> {
       AppRoutes.likedMatches => const LikedMatchesScreen(),
       AppRoutes.editProfile => EditProfileEntry.fromArgs(settings.arguments),
       AppRoutes.analytics => const AiAnalyticsScreen(),
-      AppRoutes.aiStudio => const AiMatchingStudioScreen(),
+      AppRoutes.aiStudio => _aiStudioPage(settings.arguments),
       AppRoutes.projects => const ProjectsShell(initialTab: 1),
       AppRoutes.projectDetail => _projectDetailPage(settings.arguments),
       AppRoutes.profile => const ProfileScreen(),
-      AppRoutes.connectGithub =>
-          ConnectGithubEntry.fromArgs(settings.arguments),
+      AppRoutes.connectGithub => ConnectGithubEntry.fromArgs(
+        settings.arguments,
+      ),
       // Always host inside the shell so the menu can open the drawer.
       AppRoutes.requests => const HomeShellScreen(initialIndex: 3),
       AppRoutes.notificationPermission => NotificationPermissionScreen(
@@ -279,6 +278,13 @@ class _DevSyncAppState extends State<DevSyncApp> {
 
   static String? _emailArg(Object? args) {
     return args is Map ? args['email'] as String? : null;
+  }
+
+  static Widget _aiStudioPage(Object? args) {
+    if (args is MatchingCubit) {
+      return AiMatchingStudioScreen(cubit: args);
+    }
+    return const AiMatchingStudioScreen();
   }
 
   static Widget _projectDetailPage(Object? args) {

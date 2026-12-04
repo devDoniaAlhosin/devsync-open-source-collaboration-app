@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../app/app_routes.dart';
 import '../../../../core/di/injection.dart';
@@ -12,8 +12,8 @@ import '../../../../core/widgets/ds_fade_switch.dart';
 import '../../../../core/widgets/ds_icon_button.dart';
 import '../../../../core/widgets/ds_tab_switcher.dart';
 import '../../../../core/widgets/ds_toast.dart';
-import '../../domain/entities/project.dart';
 import '../../../shell/presentation/widgets/inbox_badge_builder.dart';
+import '../../domain/entities/project.dart';
 import '../cubit/projects_cubit.dart';
 import '../widgets/devsync_bottom_nav.dart';
 import '../widgets/project_background.dart';
@@ -362,6 +362,13 @@ class _ProjectsShellViewState extends State<_ProjectsShellView> {
           ? DevSyncBottomNav(
               selectedIndex: _selectedIndex,
               onSelected: (index) => setState(() => _selectedIndex = index),
+            )
+          : null,
+      floatingActionButton: _selectedIndex == 1
+          ? FloatingActionButton(
+              onPressed: _openEditor,
+              tooltip: 'Add a new project',
+              child: const Icon(AppIcons.plus),
             )
           : null,
     );

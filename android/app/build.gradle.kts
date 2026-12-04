@@ -1,12 +1,20 @@
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
-    // Required when android.builtInKotlin=false (AGP 9 + older plugins like app_links).
-    id("org.jetbrains.kotlin.android")
-    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val hasGoogleServicesConfig =
+    file("google-services.json").isFile ||
+        fileTree("src").matching { include("**/google-services.json") }.files.isNotEmpty()
+
+if (hasGoogleServicesConfig) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.warn(
+        "No google-services.json found; skipping the Google Services plugin. " +
+            "The app will use its Dart Firebase options, but Google Services-generated " +
+            "Android resources are unavailable.",
+    )
 }
 
 android {

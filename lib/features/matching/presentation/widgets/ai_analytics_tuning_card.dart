@@ -35,7 +35,7 @@ class AiAnalyticsTuningCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'What should the next match prioritize?',
+            'Choose a focus for a prompt you can refine in AI Studio.',
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: ds.textMuted),
@@ -54,6 +54,13 @@ class AiAnalyticsTuningCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
+          Text(
+            'These choices are not saved and do not change your current matches.',
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: ds.textMuted),
+          ),
+          const SizedBox(height: AppSpacing.md),
           DsButton(label: 'Refine AI prompt', onPressed: onRefinePrompt),
         ],
       ),

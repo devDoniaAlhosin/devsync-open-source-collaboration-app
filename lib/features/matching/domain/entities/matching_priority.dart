@@ -4,12 +4,12 @@ enum MatchingPriority {
     promptTemplate: 'Prioritize projects matching my declared skills.',
   ),
   beginnerFriendly(
-    label: 'Interests',
+    label: 'Beginner-friendly',
     promptTemplate:
         'Prioritize projects related to my interests and prefer beginner-friendly, well-documented contribution opportunities.',
   ),
   recentActivity(
-    label: 'Activity',
+    label: 'Recent activity',
     promptTemplate:
         'Prioritize projects with recent GitHub activity where that information is available.',
   );

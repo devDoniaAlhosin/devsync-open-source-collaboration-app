@@ -1,4 +1,5 @@
 import '../entities/feedback_record.dart';
+import '../entities/match_feedback_action.dart';
 import '../entities/matching_analytics.dart';
 
 class MatchingAnalyticsAggregator {
@@ -14,7 +15,9 @@ class MatchingAnalyticsAggregator {
     }
 
     final ratedCount = feedback.length;
-    final likes = feedback.where((f) => f.isLike).toList();
+    final likes = feedback
+        .where((record) => record.action == MatchFeedbackAction.like.name)
+        .toList();
     final positivePercentage = ((likes.length / ratedCount) * 100).round();
 
     final dailyTotal = <DateTime, int>{};
@@ -31,16 +34,13 @@ class MatchingAnalyticsAggregator {
     }
 
     final sortedDays = dailyTotal.keys.toList()..sort();
-    final List<double> trendValues;
-    if (sortedDays.length >= 2) {
-      trendValues = sortedDays.map((day) {
-        final total = dailyTotal[day]!;
-        final likeCount = dailyLikes[day] ?? 0;
-        return (likeCount / total) * 100;
-      }).toList();
-    } else {
-      trendValues = const [];
-    }
+    final trendValues = sortedDays
+        .map((day) {
+          final total = dailyTotal[day]!;
+          final likeCount = dailyLikes[day] ?? 0;
+          return (likeCount / total) * 100;
+        })
+        .toList(growable: false);
 
     int? skillsMatchedCount;
     if (projectSkills != null &&
@@ -77,6 +77,7 @@ class MatchingAnalyticsAggregator {
       ratedCount: ratedCount,
       positivePercentage: positivePercentage,
       trendValues: trendValues,
+      trendDates: sortedDays,
       skillsMatchedCount: skillsMatchedCount,
     );
   }

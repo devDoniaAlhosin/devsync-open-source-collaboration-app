@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../app/app_routes.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/icons/app_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/ds_app_bar.dart';
 import '../../../../core/widgets/ds_empty_state.dart';
-import '../../../../core/widgets/ds_toast.dart';
 import '../../domain/entities/matching_priority.dart';
 import '../cubit/matching_cubit.dart';
 import '../widgets/ai_analytics_stat_card.dart';
@@ -33,7 +33,7 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? getIt<MatchingCubit>();
-    _selectedPriority = _cubit.state.preferences.priority;
+    _selectedPriority = MatchingPriority.skills;
     _cubit.loadAnalytics();
   }
 
@@ -73,11 +73,13 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
 
               final analytics = state.analytics;
               if (analytics.isEmpty) {
-                return const DsEmptyState(
+                return DsEmptyState(
                   icon: AppIcons.info,
                   title: 'Rate matches to see insights',
                   message:
                       'Swipe or rate projects in your feed to see your matching trends and model transparency.',
+                  actionLabel: 'Refresh',
+                  onAction: _cubit.loadAnalytics,
                 );
               }
 
@@ -140,14 +142,13 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     AiAnalyticsTrendChart(
                       trendValues: analytics.trendValues,
-                      isDemo: analytics.isDemo,
+                      trendDates: analytics.trendDates,
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     AiAnalyticsTuningCard(
                       selectedPriority: _selectedPriority,
                       onPrioritySelected: (priority) {
                         setState(() => _selectedPriority = priority);
-                        _cubit.setPriority(priority);
                       },
                       onRefinePrompt: _handleRefinePrompt,
                     ),
@@ -165,10 +166,6 @@ class _AiAnalyticsScreenState extends State<AiAnalyticsScreen> {
 
   void _handleRefinePrompt() {
     _cubit.refinePromptWithPriority(_selectedPriority);
-    showDsToast(
-      context,
-      'Prompt refined for ${_selectedPriority.label}',
-      tone: DsToastTone.info,
-    );
+    Navigator.of(context).pushNamed(AppRoutes.aiStudio, arguments: _cubit);
   }
 }

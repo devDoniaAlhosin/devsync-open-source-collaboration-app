@@ -51,12 +51,12 @@ void main() {
       expect(analytics.positivePercentage, 50);
     });
 
-    test('computes trend only when >= 2 distinct days are available', () {
+    test('computes dated trend points in chronological order', () {
       final day1 = DateTime(2024, 3, 1, 10, 0);
       final day1Later = DateTime(2024, 3, 1, 15, 0);
       final day2 = DateTime(2024, 3, 2, 9, 0);
 
-      // Only 1 day -> not enough trend data
+      // One day of data is shown, but is not yet a trend.
       final singleDayFeedback = [
         _record(id: '1', projectId: 'p1', action: 'like', timestamp: day1),
         _record(id: '2', projectId: 'p2', action: 'skip', timestamp: day1Later),
@@ -67,7 +67,8 @@ void main() {
         declaredSkills: const ['Dart'],
       );
 
-      expect(singleDayAnalytics.trendValues, isEmpty);
+      expect(singleDayAnalytics.trendValues, [50.0]);
+      expect(singleDayAnalytics.trendDates, [DateTime(2024, 3, 1)]);
       expect(singleDayAnalytics.hasEnoughTrendData, isFalse);
 
       // 2 days -> yields 2 trend points sorted chronologically
@@ -84,6 +85,10 @@ void main() {
 
       expect(multiDayAnalytics.hasEnoughTrendData, isTrue);
       expect(multiDayAnalytics.trendValues.length, 2);
+      expect(multiDayAnalytics.trendDates, [
+        DateTime(2024, 3, 1),
+        DateTime(2024, 3, 2),
+      ]);
       // Day 1: 1 like out of 2 = 50.0%
       expect(multiDayAnalytics.trendValues[0], 50.0);
       // Day 2: 1 like out of 1 = 100.0%
@@ -103,7 +108,8 @@ void main() {
       );
 
       expect(analytics.ratedCount, 2);
-      expect(analytics.trendValues, isEmpty);
+      expect(analytics.trendValues, [100.0]);
+      expect(analytics.trendDates, [DateTime(2024, 3, 1)]);
       expect(analytics.hasEnoughTrendData, isFalse);
     });
 

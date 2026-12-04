@@ -57,6 +57,7 @@ flutter_launcher_icons:
     image_path: assets/brand/png/devsync-app-icon.png
 
 flutter:
+  default-flavor: free
   uses-material-design: true
   assets:
     - assets/brand/png/
