@@ -13,6 +13,17 @@ class GithubAlreadyClaimedException implements Exception {
   const GithubAlreadyClaimedException();
 }
 
+/// Raw public profile + contact fields from `users/{uid}` (before privacy filter).
+class RemotePublicProfileDoc {
+  const RemotePublicProfileDoc({
+    required this.profile,
+    this.email,
+  });
+
+  final Profile profile;
+  final String? email;
+}
+
 class ProfileRemoteDataSource {
   ProfileRemoteDataSource({
     required FirebaseAuth auth,
@@ -95,7 +106,30 @@ class ProfileRemoteDataSource {
 
   Future<Profile> fetch() async {
     final user = _requireUser();
-    final snap = await _doc(user.uid).get().timeout(
+    final fallbackName = (user.displayName ?? '').trim().isNotEmpty
+        ? user.displayName!.trim()
+        : (user.email?.split('@').first ?? 'Developer');
+    final doc = await fetchPublicDoc(user.uid, fallbackName: fallbackName);
+    await ensureGithubClaimForProfile(doc.profile);
+    return doc.profile;
+  }
+
+  /// Public profile + email for any signed-in viewer. Does not claim GitHub.
+  Future<RemotePublicProfileDoc> fetchPublicDoc(
+    String uid, {
+    String fallbackName = 'Developer',
+  }) async {
+    _requireUser();
+    final trimmed = uid.trim();
+    if (trimmed.isEmpty) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'invalid-argument',
+        message: 'User id is required.',
+      );
+    }
+
+    final snap = await _doc(trimmed).get().timeout(
       const Duration(seconds: 10),
       onTimeout: () => throw FirebaseException(
         plugin: 'cloud_firestore',
@@ -103,22 +137,75 @@ class ProfileRemoteDataSource {
         message: 'No connection. Check your internet and try again.',
       ),
     );
-    final fallbackName = (user.displayName ?? '').trim().isNotEmpty
-        ? user.displayName!.trim()
-        : (user.email?.split('@').first ?? 'Developer');
+
+    final nameFallback = fallbackName.trim().isEmpty
+        ? 'Developer'
+        : fallbackName.trim();
+
+    if (!snap.exists) {
+      throw FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'not-found',
+        message: 'Profile not found',
+      );
+    }
 
     final data = snap.data();
-    if (data == null) return Profile.empty(name: fallbackName);
+    if (data == null) {
+      return RemotePublicProfileDoc(profile: Profile.empty(name: nameFallback));
+    }
 
+    final email = (data['email'] as String?)?.trim();
     final profileMap = data['profile'];
-    if (profileMap is! Map) return Profile.empty(name: fallbackName);
+    if (profileMap is! Map) {
+      final topName = (data['displayName'] as String?)?.trim();
+      return RemotePublicProfileDoc(
+        profile: Profile.empty(
+          name: (topName != null && topName.isNotEmpty)
+              ? topName
+              : nameFallback,
+        ),
+        email: (email != null && email.isNotEmpty) ? email : null,
+      );
+    }
 
-    final profile = ProfileModel.fromMap(
-      Map<String, dynamic>.from(profileMap),
-      fallbackName: fallbackName,
+    return RemotePublicProfileDoc(
+      profile: ProfileModel.fromMap(
+        Map<String, dynamic>.from(profileMap),
+        fallbackName: nameFallback,
+      ),
+      email: (email != null && email.isNotEmpty) ? email : null,
     );
-    await ensureGithubClaimForProfile(profile);
-    return profile;
+  }
+
+  /// True when [otherUid] and the signed-in user share an accepted request.
+  Future<bool> hasAcceptedConnectionWith(String otherUid) async {
+    final me = _requireUser().uid;
+    final other = otherUid.trim();
+    if (other.isEmpty) return false;
+    if (me == other) return true;
+
+    final requests = _firestore.collection(FirestoreCollections.requests);
+
+    final sent = await requests.where('senderId', isEqualTo: me).get();
+    for (final doc in sent.docs) {
+      final data = doc.data();
+      if (data['status'] == 'accepted' &&
+          (data['ownerId'] as String?)?.trim() == other) {
+        return true;
+      }
+    }
+
+    final received = await requests.where('ownerId', isEqualTo: me).get();
+    for (final doc in received.docs) {
+      final data = doc.data();
+      if (data['status'] == 'accepted' &&
+          (data['senderId'] as String?)?.trim() == other) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   Future<Profile> save(Profile profile) async {

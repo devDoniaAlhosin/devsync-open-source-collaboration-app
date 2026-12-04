@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../../core/constants/firestore_collections.dart';
 import '../../domain/entities/project.dart';
+import '../../domain/entities/project_contributor.dart';
 import '../../domain/entities/project_stats.dart';
 import '../datasources/github_remote_data_source.dart';
 import '../exceptions/projects_exceptions.dart';
@@ -224,6 +225,57 @@ class ProjectsRemoteDataSource {
         .count()
         .get();
     return snapshot.count ?? 0;
+  }
+
+  /// Accepted joiners for [projectId]. Owner query only (request read rules).
+  Future<List<ProjectContributor>> fetchAcceptedContributors(
+    String projectId,
+  ) async {
+    final uid = _currentUserId;
+    final trimmed = projectId.trim();
+    if (uid == null || trimmed.isEmpty) return const [];
+
+    // Same composite as joined-count (ownerId + status); filter project client-side.
+    final snapshot = await _requests
+        .where('ownerId', isEqualTo: uid)
+        .where('status', isEqualTo: 'accepted')
+        .get();
+
+    final contributors = <ProjectContributor>[];
+    for (final doc in snapshot.docs) {
+      final data = doc.data();
+      if (_string(data['projectId']) != trimmed) continue;
+      final senderId = _string(data['senderId']);
+      if (senderId.isEmpty) continue;
+
+      final displayName = _string(data['displayName']).isNotEmpty
+          ? _string(data['displayName'])
+          : 'Contributor';
+      final initials = _string(data['initials']).isNotEmpty
+          ? _string(data['initials'])
+          : initialsFromTitle(displayName);
+      final skills = data['skills'] is List
+          ? (data['skills'] as List).whereType<String>().toList()
+          : const <String>[];
+      final matchPercent = data['matchPercent'] is num
+          ? (data['matchPercent'] as num).toInt()
+          : 0;
+
+      contributors.add(
+        ProjectContributor(
+          userId: senderId,
+          displayName: displayName,
+          initials: initials,
+          skills: skills,
+          matchPercent: matchPercent,
+        ),
+      );
+    }
+
+    contributors.sort(
+      (a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+    );
+    return contributors;
   }
 
   Future<void> recordView(String projectId) async {

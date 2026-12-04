@@ -87,6 +87,8 @@ class MatchProjectDetailsScreen extends StatelessWidget {
                               .take(2)
                               .map((p) => p[0].toUpperCase())
                               .join(),
+                          projectId: details.match.projectId,
+                          ownerId: details.match.maintainerId,
                           matchPercent: details.match.score.round(),
                         ),
                       ),

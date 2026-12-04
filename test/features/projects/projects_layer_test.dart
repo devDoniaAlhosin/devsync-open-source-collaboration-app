@@ -3,10 +3,12 @@ import 'package:devsync_open_source_collaboration_app/core/result/result.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/data/models/project_model.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/data/models/project_stats_model.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project.dart';
+import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project_contributor.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project_stats.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/repositories/projects_repository.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/delete_project.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/get_joined_contributions.dart';
+import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/get_project_contributors.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/get_project_stats.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/get_projects.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/record_project_view.dart';
@@ -253,6 +255,7 @@ ProjectsCubit _cubitFor(ProjectsRepository repository) {
     upsertProject: UpsertProject(repository),
     deleteProject: DeleteProject(repository),
     getJoinedContributions: GetJoinedContributions(repository),
+    getProjectContributors: GetProjectContributors(repository),
     recordProjectView: RecordProjectView(repository),
   );
 }
@@ -364,6 +367,23 @@ class _FakeProjectsRepository implements ProjectsRepository {
 
   @override
   Future<Result<int>> getJoinedContributions() async => const Success(4);
+
+  @override
+  Future<Result<List<ProjectContributor>>> getAcceptedContributors(
+    String projectId,
+  ) async {
+    if (projectId != ownedProject.id) {
+      return const Success(<ProjectContributor>[]);
+    }
+    return const Success([
+      ProjectContributor(
+        userId: 'c1',
+        displayName: 'Nour Hassan',
+        initials: 'NH',
+        matchPercent: 88,
+      ),
+    ]);
+  }
 
   @override
   Future<Result<void>> recordView(String projectId) async =>

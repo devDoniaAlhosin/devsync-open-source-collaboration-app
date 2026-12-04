@@ -1,6 +1,7 @@
 import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/connect_github_entry.dart';
 import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/edit_profile_entry.dart';
 import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/insights_screen.dart';
+import 'package:devsync_open_source_collaboration_app/features/profile/presentation/screens/public_profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -237,6 +238,7 @@ class _DevSyncAppState extends State<DevSyncApp> {
       AppRoutes.projects => const HomeShellScreen(initialIndex: 2),
       AppRoutes.projectDetail => _projectDetailPage(settings.arguments),
       AppRoutes.profile => const HomeShellScreen(initialIndex: 4),
+      AppRoutes.publicProfile => _publicProfilePage(settings.arguments),
       AppRoutes.connectGithub => ConnectGithubEntry.fromArgs(
         settings.arguments,
       ),
@@ -295,6 +297,17 @@ class _DevSyncAppState extends State<DevSyncApp> {
       title: 'Project detail',
       owner: 'Bishay',
       description: 'Open a project from Discover, Matches, or My projects.',
+    );
+  }
+
+  static Widget _publicProfilePage(Object? args) {
+    if (args is PublicProfileArgs) {
+      return PublicProfileScreen(args: args);
+    }
+    return const StubScreen(
+      title: 'Profile',
+      owner: 'Saga',
+      description: 'Open a maintainer from project details to view their profile.',
     );
   }
 }

@@ -8,6 +8,7 @@ import 'domain/repositories/projects_repository.dart';
 import 'domain/usecases/delete_project.dart';
 import 'domain/usecases/get_joined_contributions.dart';
 import 'domain/usecases/get_project.dart';
+import 'domain/usecases/get_project_contributors.dart';
 import 'domain/usecases/get_project_stats.dart';
 import 'domain/usecases/get_projects.dart';
 import 'domain/usecases/record_project_view.dart';
@@ -59,6 +60,9 @@ void registerProjectsDependencies([GetIt? registry]) {
   if (!getIt.isRegistered<GetJoinedContributions>()) {
     getIt.registerLazySingleton(() => GetJoinedContributions(getIt()));
   }
+  if (!getIt.isRegistered<GetProjectContributors>()) {
+    getIt.registerLazySingleton(() => GetProjectContributors(getIt()));
+  }
   if (!getIt.isRegistered<RecordProjectView>()) {
     getIt.registerLazySingleton(() => RecordProjectView(getIt()));
   }
@@ -73,6 +77,7 @@ void registerProjectsDependencies([GetIt? registry]) {
       upsertProject: getIt(),
       deleteProject: getIt(),
       getJoinedContributions: getIt(),
+      getProjectContributors: getIt(),
       recordProjectView: getIt(),
     ),
   );

@@ -6,9 +6,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/project.dart';
+import '../../domain/entities/project_contributor.dart';
 import '../../domain/entities/project_stats.dart';
 import '../../domain/usecases/delete_project.dart';
 import '../../domain/usecases/get_joined_contributions.dart';
+import '../../domain/usecases/get_project_contributors.dart';
 import '../../domain/usecases/get_project_stats.dart';
 import '../../domain/usecases/get_projects.dart';
 import '../../domain/usecases/record_project_view.dart';
@@ -24,12 +26,14 @@ class ProjectsCubit extends Cubit<ProjectsState> {
     required UpsertProject upsertProject,
     required DeleteProject deleteProject,
     required GetJoinedContributions getJoinedContributions,
+    required GetProjectContributors getProjectContributors,
     required RecordProjectView recordProjectView,
   }) : _getProjects = getProjects,
        _getProjectStats = getProjectStats,
        _upsertProject = upsertProject,
        _deleteProject = deleteProject,
        _getJoinedContributions = getJoinedContributions,
+       _getProjectContributors = getProjectContributors,
        _recordProjectView = recordProjectView,
        super(const ProjectsInitial());
 
@@ -38,6 +42,7 @@ class ProjectsCubit extends Cubit<ProjectsState> {
   final UpsertProject _upsertProject;
   final DeleteProject _deleteProject;
   final GetJoinedContributions _getJoinedContributions;
+  final GetProjectContributors _getProjectContributors;
   final RecordProjectView _recordProjectView;
 
   int _operationId = 0;
@@ -91,11 +96,16 @@ class ProjectsCubit extends Cubit<ProjectsState> {
       return;
     }
 
+    final contributors = project.isOwner
+        ? await _contributorsFor(project.id)
+        : const <ProjectContributor>[];
+
     emit(
       ProjectsLoaded(
         projects: [project],
         stats: {project.id: stats},
-        joinedContributors: 0,
+        joinedContributors: contributors.length,
+        contributorsByProject: {project.id: contributors},
       ),
     );
     unawaited(recordProjectView(project.id));
@@ -127,6 +137,10 @@ class ProjectsCubit extends Cubit<ProjectsState> {
               loaded?.stats ?? const <String, ProjectStats>{},
             ),
             joinedContributors: loaded?.joinedContributors ?? 0,
+            contributorsByProject: Map<String, List<ProjectContributor>>.of(
+              loaded?.contributorsByProject ??
+                  const <String, List<ProjectContributor>>{},
+            ),
             message: isNew
                 ? 'Project published to Discover.'
                 : 'Project updated.',
@@ -152,12 +166,17 @@ class ProjectsCubit extends Cubit<ProjectsState> {
         final stats = Map<String, ProjectStats>.of(
           loaded?.stats ?? const <String, ProjectStats>{},
         )..remove(projectId);
+        final contributors = Map<String, List<ProjectContributor>>.of(
+          loaded?.contributorsByProject ??
+              const <String, List<ProjectContributor>>{},
+        )..remove(projectId);
 
         emit(
           ProjectOperationSuccess(
             projects: projects,
             stats: stats,
             joinedContributors: loaded?.joinedContributors ?? 0,
+            contributorsByProject: contributors,
             message: 'Project deleted.',
             operationId: ++_operationId,
           ),
@@ -208,6 +227,16 @@ class ProjectsCubit extends Cubit<ProjectsState> {
     return switch (result) {
       Success(:final data) => data,
       FailureResult() => null,
+    };
+  }
+
+  Future<List<ProjectContributor>> _contributorsFor(String projectId) async {
+    final result = await _getProjectContributors(
+      GetProjectContributorsParams(projectId),
+    );
+    return switch (result) {
+      Success(:final data) => data,
+      FailureResult() => const [],
     };
   }
 }
