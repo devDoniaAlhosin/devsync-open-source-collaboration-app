@@ -36,6 +36,7 @@ void main() {
       'views.viewerId',
       'users.notifications',
       'users.fcmTokens',
+      'githubClaims.uid',
       'users.doc',
     ]);
   });

@@ -23,6 +23,9 @@ void main() {
   testWidgets('tapping a match card opens details for that project', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(
       BlocProvider.value(
         value: getIt<AuthCubit>(),

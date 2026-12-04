@@ -10,6 +10,7 @@ import 'package:devsync_open_source_collaboration_app/features/matching/domain/e
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_ranked_matches_usecase.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/cubit/matching_cubit.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project.dart';
+import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project_contributor.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project_stats.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/repositories/projects_repository.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/get_projects.dart';
@@ -130,6 +131,11 @@ class _FakeProjectsRepository implements ProjectsRepository {
 
   @override
   Future<Result<int>> getJoinedContributions() async => const Success(0);
+
+  @override
+  Future<Result<List<ProjectContributor>>> getAcceptedContributors(
+    String projectId,
+  ) async => const Success([]);
 
   @override
   Future<Result<ProjectStats>> getStats(String projectId) async =>

@@ -4,6 +4,7 @@ import 'package:devsync_open_source_collaboration_app/features/matching/data/rep
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/match_item.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/entities/user_profile.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/get_ranked_matches_usecase.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/domain/usecases/save_match_feedback.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/cubit/matching_cubit.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/screens/match_feed_screen.dart';
 import 'package:devsync_open_source_collaboration_app/features/matching/presentation/widgets/draggable_match_card.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'features/matching/mocks/mock_matching_remote_data_source.dart';
+import 'helpers/fake_matching_feedback_repository.dart';
 
 const _testProfile = UserProfile(
   uid: 'test-uid-001',
@@ -33,6 +35,7 @@ void main() {
       repository: repository,
       likedMatchesDataSource: InMemoryLikedMatchesDataSource(),
       getRankedMatchesUseCase: GetRankedMatchesUseCase(repository),
+      saveMatchFeedback: SaveMatchFeedback(FakeMatchingFeedbackRepository()),
       profile: _testProfile,
     );
     await cubit.loadInitialData();
@@ -82,9 +85,11 @@ void main() {
   testWidgets('swiping the feed card advances to the next ranked project', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
     await tester.pumpWidget(MaterialApp(home: MatchFeedScreen(cubit: cubit)));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
 
     expect(find.text('flutter/packages'), findsOneWidget);
 
@@ -93,9 +98,9 @@ void main() {
       const Offset(-280, 0),
       1200,
     );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
 
+    expect(cubit.state.currentDeckIndex, 1);
     expect(find.text('appwrite/appwrite'), findsOneWidget);
     expect(find.textContaining('flutter/packages skipped'), findsOneWidget);
 
@@ -104,9 +109,9 @@ void main() {
       const Offset(280, 0),
       1200,
     );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
 
+    expect(cubit.state.currentDeckIndex, 2);
     expect(find.text('pocketbase/pocketbase'), findsOneWidget);
   });
 

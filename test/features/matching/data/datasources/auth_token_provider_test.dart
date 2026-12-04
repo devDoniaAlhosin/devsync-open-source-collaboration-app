@@ -1,68 +1,78 @@
-// import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/auth_token_provider.dart';
-// import 'package:firebase_auth/firebase_auth.dart';
-// import 'package:flutter_test/flutter_test.dart';
-// import 'package:mockito/annotations.dart';
-// import 'package:mockito/mockito.dart';
+import 'package:devsync_open_source_collaboration_app/features/matching/data/datasources/auth_token_provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_test/flutter_test.dart';
 
-// import 'auth_token_provider_test.mocks.dart';
+class _FakeFirebaseAuth extends Fake implements FirebaseAuth {
+  _FakeFirebaseAuth([this._user]);
 
-// @GenerateMocks([FirebaseAuth, User])
-// void main() {
-//   group('FirebaseAuthTokenProvider', () {
-//     late MockFirebaseAuth mockAuth;
-//     late MockUser mockUser;
-//     late FirebaseAuthTokenProvider provider;
+  final User? _user;
 
-//     setUp(() {
-//       mockAuth = MockFirebaseAuth();
-//       mockUser = MockUser();
-//       provider = FirebaseAuthTokenProvider(mockAuth);
-//     });
+  @override
+  User? get currentUser => _user;
+}
 
-//     test('returns ID token when user is signed in', () async {
-//       const testToken = 'test-firebase-id-token-123';
-//       when(mockAuth.currentUser).thenReturn(mockUser);
-//       when(mockUser.getIdToken(any)).thenAnswer((_) async => testToken);
+class _FakeUser extends Fake implements User {
+  _FakeUser({this.onGetIdToken});
 
-//       final token = await provider.getIdToken();
+  final Future<String?> Function(bool forceRefresh)? onGetIdToken;
+  final List<bool> forceRefreshCalls = [];
 
-//       expect(token, testToken);
-//       verify(mockUser.getIdToken(false)).called(1);
-//     });
+  @override
+  Future<String?> getIdToken([bool? forceRefresh = false]) async {
+    final refresh = forceRefresh ?? false;
+    forceRefreshCalls.add(refresh);
+    return onGetIdToken?.call(refresh);
+  }
+}
 
-//     test('returns null when no user is signed in', () async {
-//       when(mockAuth.currentUser).thenReturn(null);
+void main() {
+  group('FirebaseAuthTokenProvider', () {
+    test('returns ID token when user is signed in', () async {
+      const testToken = 'test-firebase-id-token-123';
+      final fakeUser = _FakeUser(onGetIdToken: (_) async => testToken);
+      final provider = FirebaseAuthTokenProvider(_FakeFirebaseAuth(fakeUser));
 
-//       final token = await provider.getIdToken();
+      final token = await provider.getIdToken();
 
-//       expect(token, isNull);
-//     });
+      expect(token, testToken);
+      expect(fakeUser.forceRefreshCalls, [false]);
+    });
 
-//     test('forces token refresh when requested', () async {
-//       const refreshedToken = 'refreshed-token-456';
-//       when(mockAuth.currentUser).thenReturn(mockUser);
-//       when(mockUser.getIdToken(any)).thenAnswer((_) async => refreshedToken);
+    test('returns null when no user is signed in', () async {
+      final provider = FirebaseAuthTokenProvider(_FakeFirebaseAuth());
 
-//       final token = await provider.getIdToken(forceRefresh: true);
+      final token = await provider.getIdToken();
 
-//       expect(token, refreshedToken);
-//       verify(mockUser.getIdToken(true)).called(1);
-//     });
+      expect(token, isNull);
+    });
 
-//     test('throws AuthTokenException when Firebase auth fails', () async {
-//       when(mockAuth.currentUser).thenReturn(mockUser);
-//       when(
-//         mockUser.getIdToken(any),
-//       ).thenThrow(FirebaseAuthException(code: 'token-expired'));
+    test('forces token refresh when requested', () async {
+      const refreshedToken = 'refreshed-token-456';
+      final fakeUser = _FakeUser(onGetIdToken: (_) async => refreshedToken);
+      final provider = FirebaseAuthTokenProvider(_FakeFirebaseAuth(fakeUser));
 
-//       expect(() => provider.getIdToken(), throwsA(isA<AuthTokenException>()));
-//     });
+      final token = await provider.getIdToken(forceRefresh: true);
 
-//     test('throws AuthTokenException on unexpected errors', () async {
-//       when(mockAuth.currentUser).thenReturn(mockUser);
-//       when(mockUser.getIdToken(any)).thenThrow(Exception('Network error'));
+      expect(token, refreshedToken);
+      expect(fakeUser.forceRefreshCalls, [true]);
+    });
 
-//       expect(() => provider.getIdToken(), throwsA(isA<AuthTokenException>()));
-//     });
-//   });
-// }
+    test('throws AuthTokenException when Firebase auth fails', () async {
+      final fakeUser = _FakeUser(
+        onGetIdToken: (_) => throw FirebaseAuthException(code: 'token-expired'),
+      );
+      final provider = FirebaseAuthTokenProvider(_FakeFirebaseAuth(fakeUser));
+
+      expect(() => provider.getIdToken(), throwsA(isA<AuthTokenException>()));
+    });
+
+    test('throws AuthTokenException on unexpected errors', () async {
+      final fakeUser = _FakeUser(
+        onGetIdToken: (_) => throw Exception('Network error'),
+      );
+      final provider = FirebaseAuthTokenProvider(_FakeFirebaseAuth(fakeUser));
+
+      expect(() => provider.getIdToken(), throwsA(isA<AuthTokenException>()));
+    });
+  });
+}

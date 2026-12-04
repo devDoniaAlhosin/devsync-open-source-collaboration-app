@@ -2,6 +2,7 @@ import 'package:devsync_open_source_collaboration_app/core/error/failures.dart';
 import 'package:devsync_open_source_collaboration_app/core/result/result.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/data/models/project_model.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project.dart';
+import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project_contributor.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/entities/project_stats.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/repositories/projects_repository.dart';
 import 'package:devsync_open_source_collaboration_app/features/projects/domain/usecases/delete_project.dart';
@@ -125,6 +126,11 @@ class _FakeRepo implements ProjectsRepository {
 
   @override
   Future<Result<int>> getJoinedContributions() async => const Success(0);
+
+  @override
+  Future<Result<List<ProjectContributor>>> getAcceptedContributors(
+    String projectId,
+  ) async => const Success([]);
 
   @override
   Future<Result<void>> recordView(String projectId) async =>
