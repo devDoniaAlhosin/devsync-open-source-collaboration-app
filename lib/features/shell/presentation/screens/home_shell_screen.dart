@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../app/app_routes.dart';
+import '../../../../core/di/injection.dart';
 import '../../../../core/icons/app_icons.dart';
+import '../../../../core/notifications/fcm_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/ds_app_bar.dart';
 import '../../../../core/widgets/ds_bottom_nav.dart';
@@ -87,6 +91,12 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   void initState() {
     super.initState();
     _index = widget.initialIndex.clamp(0, _destinations.length - 1);
+    // Ask OS permission once + save token so this user can receive pushes
+    // (maintainers never hit the post-request permission screen).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!getIt.isRegistered<FcmService>()) return;
+      unawaited(getIt<FcmService>().ensurePushReady());
+    });
   }
 
   @override

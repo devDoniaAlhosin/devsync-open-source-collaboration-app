@@ -20,10 +20,14 @@ class GithubStatsListScreen extends StatelessWidget {
     super.key,
     required this.kind,
     required this.profile,
+    this.viewingOther = false,
   });
 
   final GithubStatKind kind;
   final Profile profile;
+
+  /// When true, copy refers to their profile (public maintainer view).
+  final bool viewingOther;
 
   String get _title => switch (kind) {
     GithubStatKind.repos => 'Repositories',
@@ -63,10 +67,12 @@ class GithubStatsListScreen extends StatelessWidget {
               title: _title,
               eyebrow: _meta,
               body: switch (kind) {
-                GithubStatKind.repos =>
-                  'Top public repos from your connected GitHub profile.',
-                GithubStatKind.commits =>
-                  'Weekly activity from your contribution calendar.',
+                GithubStatKind.repos => viewingOther
+                    ? 'Top public repos from their connected GitHub profile.'
+                    : 'Top public repos from your connected GitHub profile.',
+                GithubStatKind.commits => viewingOther
+                    ? 'Weekly activity from their contribution calendar.'
+                    : 'Weekly activity from your contribution calendar.',
                 GithubStatKind.languages =>
                   'Tap a language for estimated repos, commits, and activity.',
               },

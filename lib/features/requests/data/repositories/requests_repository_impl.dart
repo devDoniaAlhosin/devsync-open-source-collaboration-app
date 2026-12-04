@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/error/failures.dart';
 import '../../../../core/result/result.dart';
+import '../../../notifications/data/datasources/notifications_remote_data_source.dart';
 import '../../../notifications/data/datasources/notify_remote_data_source.dart';
 import '../../domain/entities/collaboration_request.dart';
 import '../../domain/repositories/requests_repository.dart';
@@ -13,11 +14,14 @@ class RequestsRepositoryImpl implements RequestsRepository {
   RequestsRepositoryImpl({
     required RequestsRemoteDataSource remoteDataSource,
     NotifyRemoteDataSource? notifyRemoteDataSource,
+    NotificationsRemoteDataSource? notificationsRemoteDataSource,
   }) : _remote = remoteDataSource,
-       _notify = notifyRemoteDataSource;
+       _notify = notifyRemoteDataSource,
+       _inbox = notificationsRemoteDataSource;
 
   final RequestsRemoteDataSource _remote;
   final NotifyRemoteDataSource? _notify;
+  final NotificationsRemoteDataSource? _inbox;
 
   @override
   Future<Result<List<RequestItem>>> getRequests() async {
@@ -32,7 +36,6 @@ class RequestsRepositoryImpl implements RequestsRepository {
 
   @override
   Stream<bool> watchHasPendingReceived() => _remote.watchHasPendingReceived();
-
 
   @override
   Future<Result<Set<String>>> getUnavailableProjectIds() async {
@@ -49,7 +52,24 @@ class RequestsRepositoryImpl implements RequestsRepository {
   Future<Result<RequestItem>> createRequest({required RequestItem item}) async {
     try {
       final created = await _remote.createRequest(item: item);
-      // Best-effort FCM + inbox for the project owner.
+      final ownerId = created.ownerId?.trim() ?? '';
+      final projectLabel = created.title.trim().isEmpty
+          ? 'your project'
+          : created.title.trim();
+      final senderLabel = (created.displayName.trim().isEmpty)
+          ? 'Someone'
+          : created.displayName.trim();
+
+      // Bell / inbox badge (does not depend on Vercel /notify succeeding).
+      await _writeInbox(
+        recipientUid: ownerId,
+        type: 'request_received',
+        title: 'New collaboration request',
+        body: '$senderLabel wants to join $projectLabel',
+        requestId: created.id,
+        projectId: created.projectId,
+      );
+      // Best-effort FCM push via backend.
       unawaitedNotify(
         requestId: created.id,
         event: 'request_received',
@@ -78,12 +98,33 @@ class RequestsRepositoryImpl implements RequestsRepository {
         requestId: requestId,
         status: status,
       );
+      final senderId = updated.senderId?.trim() ?? '';
+      final projectLabel = updated.title.trim().isEmpty
+          ? 'the project'
+          : updated.title.trim();
+
       if (status == RequestStatus.accepted) {
+        await _writeInbox(
+          recipientUid: senderId,
+          type: 'request_accepted',
+          title: 'Request accepted',
+          body: 'You can collaborate on $projectLabel',
+          requestId: updated.id,
+          projectId: updated.projectId,
+        );
         unawaitedNotify(
           requestId: requestId,
           event: 'request_accepted',
         );
       } else if (status == RequestStatus.declined) {
+        await _writeInbox(
+          recipientUid: senderId,
+          type: 'request_declined',
+          title: 'Request declined',
+          body: 'Your request for $projectLabel was declined',
+          requestId: updated.id,
+          projectId: updated.projectId,
+        );
         unawaitedNotify(
           requestId: requestId,
           event: 'request_declined',
@@ -100,6 +141,30 @@ class RequestsRepositoryImpl implements RequestsRepository {
       return _firebaseFailure(e);
     } catch (_) {
       return const FailureResult(UnexpectedFailure());
+    }
+  }
+
+  Future<void> _writeInbox({
+    required String recipientUid,
+    required String type,
+    required String title,
+    required String body,
+    required String requestId,
+    required String projectId,
+  }) async {
+    final inbox = _inbox;
+    if (inbox == null || recipientUid.isEmpty || requestId.isEmpty) return;
+    try {
+      await inbox.createInboxItem(
+        recipientUid: recipientUid,
+        type: type,
+        title: title,
+        body: body,
+        requestId: requestId,
+        projectId: projectId,
+      );
+    } catch (_) {
+      // Best-effort — request/status already persisted.
     }
   }
 
@@ -123,8 +188,6 @@ class RequestsRepositoryImpl implements RequestsRepository {
       case 'unavailable':
       case 'deadline-exceeded':
         return const FailureResult(NetworkFailure());
-      case 'not-found':
-        return const FailureResult(NotFoundFailure());
       default:
         return const FailureResult(UnexpectedFailure());
     }

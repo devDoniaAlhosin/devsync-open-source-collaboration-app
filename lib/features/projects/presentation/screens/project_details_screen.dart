@@ -9,8 +9,10 @@ import '../../../../core/widgets/ds_app_bar.dart';
 import '../../../../core/widgets/ds_icon_button.dart';
 import '../../../../core/widgets/ds_page_fade.dart';
 import '../../../../core/widgets/ds_toast.dart';
+import '../../../profile/presentation/open_public_profile.dart';
 import '../../../requests/presentation/collaboration_request_flow.dart';
 import '../../domain/entities/project.dart';
+import '../../domain/entities/project_contributor.dart';
 import '../../domain/entities/project_stats.dart';
 import '../../project_layout.dart';
 import '../cubit/projects_cubit.dart';
@@ -105,6 +107,9 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
           final project =
               loaded?.projectById(widget.project.id) ?? widget.project;
           final stats = loaded?.statsFor(widget.project.id);
+          final collaborators =
+              loaded?.contributorsFor(widget.project.id) ??
+              const <ProjectContributor>[];
 
           final Widget body;
           if (state is ProjectsFailure) {
@@ -114,7 +119,7 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
                   context.read<ProjectsCubit>().loadProject(widget.project),
             );
           } else if (stats != null) {
-            body = _buildContent(project, stats);
+            body = _buildContent(project, stats, collaborators);
           } else {
             body = const Center(child: CircularProgressIndicator());
           }
@@ -143,7 +148,11 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
     );
   }
 
-  Widget _buildContent(Project project, ProjectStats stats) {
+  Widget _buildContent(
+    Project project,
+    ProjectStats stats,
+    List<ProjectContributor> collaborators,
+  ) {
     return DsPageFade(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -188,7 +197,11 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
                     const SizedBox(height: 24),
                     _buildRepoMetrics(stats),
                     const SizedBox(height: 20),
-                    _buildOwnerCard(stats),
+                    _buildOwnerCard(project, stats),
+                    if (project.isOwner) ...[
+                      const SizedBox(height: 20),
+                      _buildCollaboratorsSection(collaborators),
+                    ],
                   ],
                 ),
               ),
@@ -306,7 +319,7 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
         Expanded(
           child: MetricTile(
             value: '${stats.contributors}',
-            label: 'Contributors',
+            label: 'GitHub contrib.',
           ),
         ),
         const SizedBox(width: 10),
@@ -317,50 +330,190 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
     );
   }
 
-  Widget _buildOwnerCard(ProjectStats stats) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.ds.surfaceAlt.withValues(alpha: 0.62),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.ds.border),
-      ),
-      child: Row(
-        children: [
-          ProjectAvatar(initials: initialsFromTitle(stats.ownerName), size: 44),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  stats.ownerName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: context.ds.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  stats.ownerResponseTime,
-                  maxLines: 2,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.ds.textMuted,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
+  Widget _buildCollaboratorsSection(List<ProjectContributor> collaborators) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _SectionHeading(
+          title: 'Collaborators',
+          trailing: Text(
+            '${collaborators.length} joined',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: context.ds.textMuted,
+              fontSize: 11,
             ),
           ),
-          const SizedBox(width: 10),
-          Icon(AppIcons.clock, size: 19, color: context.ds.textMuted),
-        ],
+        ),
+        const SizedBox(height: 10),
+        if (collaborators.isEmpty)
+          Text(
+            'Accepted contributors will show up here.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: context.ds.textMuted,
+              fontSize: 12.5,
+            ),
+          )
+        else
+          for (var i = 0; i < collaborators.length; i++) ...[
+            _CollaboratorTile(person: collaborators[i]),
+            if (i < collaborators.length - 1) const SizedBox(height: 8),
+          ],
+      ],
+    );
+  }
+
+  Widget _buildOwnerCard(Project project, ProjectStats stats) {
+    final ownerName = stats.ownerName.trim().isNotEmpty
+        ? stats.ownerName.trim()
+        : (project.ownerName.trim().isNotEmpty
+              ? project.ownerName.trim()
+              : 'Maintainer');
+    final canOpenProfile = project.ownerId.trim().isNotEmpty;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => openPublicProfile(
+          context,
+          userId: project.ownerId,
+          fallbackName: ownerName,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.ds.surfaceAlt.withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.ds.border),
+          ),
+          child: Row(
+            children: [
+              ProjectAvatar(initials: initialsFromTitle(ownerName), size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Maintainer',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.teal,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      ownerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: context.ds.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      canOpenProfile
+                          ? 'Tap to view profile'
+                          : stats.ownerResponseTime,
+                      maxLines: 2,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.ds.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(
+                canOpenProfile ? AppIcons.forward : AppIcons.clock,
+                size: 19,
+                color: context.ds.textMuted,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
+}
+
+class _CollaboratorTile extends StatelessWidget {
+  const _CollaboratorTile({required this.person});
+
+  final ProjectContributor person;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => openPublicProfile(
+          context,
+          userId: person.userId,
+          fallbackName: person.displayName,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.ds.surfaceAlt.withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.ds.border),
+          ),
+          child: Row(
+            children: [
+              ProjectAvatar(initials: person.initials, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Contributor',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.teal,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      person.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: context.ds.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      person.matchPercent > 0
+                          ? '${person.matchPercent}% match · Tap to view profile'
+                          : 'Tap to view profile',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.ds.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(AppIcons.forward, size: 19, color: context.ds.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+extension on _ProjectDetailsViewState {
   String _fitLabel(int percentage) {
     if (percentage >= 90) {
       return 'Strong fit';

@@ -4,6 +4,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/result/result.dart';
 import '../../../matching/domain/entities/github_scan_result.dart';
 import '../../domain/entities/profile.dart';
+import '../../domain/entities/public_profile_view.dart';
 import '../../domain/repositories/profile_repository.dart';
 import '../datasources/github_profile_remote_data_source.dart';
 import '../datasources/profile_remote_data_source.dart';
@@ -31,6 +32,35 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<Result<Profile>> getProfile() async {
     try {
       return Success(await _remote.fetch());
+    } catch (e) {
+      return FailureResult(_mapError(e));
+    }
+  }
+
+  @override
+  Future<Result<PublicProfileView>> getPublicProfile(
+    String uid, {
+    String fallbackName = 'Developer',
+  }) async {
+    final trimmed = uid.trim();
+    if (trimmed.isEmpty) {
+      return const FailureResult(
+        ValidationFailure('User id is required', field: 'uid'),
+      );
+    }
+    try {
+      final doc = await _remote.fetchPublicDoc(
+        trimmed,
+        fallbackName: fallbackName,
+      );
+      final connected = await _remote.hasAcceptedConnectionWith(trimmed);
+      return Success(
+        PublicProfileView(
+          profile: doc.profile,
+          isConnected: connected,
+          contactEmail: connected ? doc.email : null,
+        ),
+      );
     } catch (e) {
       return FailureResult(_mapError(e));
     }

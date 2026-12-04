@@ -6,6 +6,7 @@ import '../../../../core/error/failures.dart';
 import '../../../../core/result/result.dart';
 import '../../../notifications/data/datasources/notify_remote_data_source.dart';
 import '../../domain/entities/project.dart';
+import '../../domain/entities/project_contributor.dart';
 import '../../domain/entities/project_stats.dart';
 import '../../domain/repositories/projects_repository.dart';
 import '../datasources/projects_remote_data_source.dart';
@@ -157,6 +158,20 @@ class ProjectsRepositoryImpl implements ProjectsRepository {
   @override
   Future<Result<int>> getJoinedContributions() {
     return _guard(_remote.fetchJoinedContributions);
+  }
+
+  @override
+  Future<Result<List<ProjectContributor>>> getAcceptedContributors(
+    String projectId,
+  ) {
+    if (projectId.trim().isEmpty) {
+      return Future.value(
+        const FailureResult<List<ProjectContributor>>(
+          ValidationFailure('Project id is required'),
+        ),
+      );
+    }
+    return _guard(() => _remote.fetchAcceptedContributors(projectId));
   }
 
   @override

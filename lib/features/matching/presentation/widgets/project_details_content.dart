@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/icons/app_icons.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/utils/project_details_utils.dart';
 import '../../../../core/widgets/ds_avatar.dart';
 import '../../../../core/widgets/ds_card.dart';
 import '../../../../core/widgets/ds_score_meter.dart';
+import '../../../profile/presentation/open_public_profile.dart';
 import '../../domain/entities/match_item.dart';
-import '../../../../core/utils/project_details_utils.dart';
 import 'project_details_information.dart';
 
 class ProjectDetailsContent extends StatelessWidget {
@@ -61,10 +63,75 @@ class ProjectDetailsContent extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     MatchFacts(match: match),
+                    const SizedBox(height: AppSpacing.xl),
+                    _MaintainerCard(match: match),
                   ],
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MaintainerCard extends StatelessWidget {
+  const _MaintainerCard({required this.match});
+
+  final MatchItem match;
+
+  @override
+  Widget build(BuildContext context) {
+    final maintainerId = match.maintainerId?.trim() ?? '';
+    final canOpen = maintainerId.isNotEmpty;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => openPublicProfile(
+          context,
+          userId: maintainerId,
+          fallbackName: 'Maintainer',
+        ),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: context.ds.surfaceAlt.withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: context.ds.border),
+          ),
+          child: Row(
+            children: [
+              const DsProjectAvatar(label: 'M'),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Maintainer',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.teal,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      canOpen
+                          ? 'Tap to view profile'
+                          : 'Maintainer account not linked yet',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: context.ds.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.forward, size: 19, color: context.ds.textMuted),
+            ],
           ),
         ),
       ),

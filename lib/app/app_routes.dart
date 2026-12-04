@@ -19,6 +19,7 @@ abstract final class AppRoutes {
   static const String projects = '/projects';
   static const String projectDetail = '/projects/detail';
   static const String profile = '/profile';
+  static const String publicProfile = '/profile/user';
   static const String requests = '/requests';
   static const String notificationPermission = '/notification-permission';
   static const String connected = '/connected';

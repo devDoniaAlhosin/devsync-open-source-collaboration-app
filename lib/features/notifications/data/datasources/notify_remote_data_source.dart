@@ -74,8 +74,12 @@ class NotifyRemoteDataSource {
         return;
       }
 
-      if (kDebugMode) {
-        _log('ok: $code $responseBody');
+      // sent:0 usually means the recipient has no users/{uid}/fcmTokens docs.
+      _log('ok: $code $responseBody');
+      if (kDebugMode && responseBody.contains('"sent":0')) {
+        _log(
+          'FCM sent=0 — recipient likely missing fcmTokens or disabled prefs',
+        );
       }
     } on Object catch (error, stackTrace) {
       log(

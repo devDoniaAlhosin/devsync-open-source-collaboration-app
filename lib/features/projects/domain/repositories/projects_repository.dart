@@ -1,5 +1,6 @@
 import '../../../../core/result/result.dart';
 import '../entities/project.dart';
+import '../entities/project_contributor.dart';
 import '../entities/project_stats.dart';
 
 /// Contract for project discovery and ownership.
@@ -36,6 +37,11 @@ abstract class ProjectsRepository {
 
   /// Number of accepted collaboration requests across the user's projects.
   Future<Result<int>> getJoinedContributions();
+
+  /// Accepted collaborators for [projectId] (owner-readable via requests rules).
+  Future<Result<List<ProjectContributor>>> getAcceptedContributors(
+    String projectId,
+  );
 
   /// Records a unique daily view for [projectId] and bumps its view counter.
   Future<Result<void>> recordView(String projectId);

@@ -47,9 +47,11 @@ import '../../features/profile/data/datasources/github_profile_remote_data_sourc
 import '../../features/profile/data/repositories/profile_repository_impl.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
 import '../../features/profile/domain/usecases/get_profile.dart';
+import '../../features/profile/domain/usecases/get_public_profile.dart';
 import '../../features/profile/domain/usecases/scan_github_profile.dart';
 import '../../features/profile/domain/usecases/update_profile.dart';
 import '../../features/profile/presentation/cubit/profile_cubit.dart';
+import '../../features/profile/presentation/cubit/public_profile_cubit.dart';
 import '../../features/projects/domain/usecases/get_projects.dart';
 import '../../features/projects/projects_dependencies.dart';
 import '../../features/notifications/data/datasources/notifications_remote_data_source.dart';
@@ -58,6 +60,7 @@ import '../../features/notifications/data/repositories/notifications_repository_
 import '../../features/notifications/domain/repositories/notifications_repository.dart';
 import '../../features/notifications/domain/usecases/get_notifications.dart';
 import '../../features/notifications/domain/usecases/mark_notification_read.dart';
+import '../../features/notifications/domain/usecases/watch_notifications.dart';
 import '../../features/notifications/domain/usecases/watch_unread_notifications.dart';
 import '../../features/notifications/presentation/cubit/notifications_cubit.dart';
 import '../../features/requests/data/datasources/requests_remote_data_source.dart';
@@ -318,6 +321,7 @@ void _registerProfile() {
       ),
     )
     ..registerLazySingleton(() => GetProfile(getIt()))
+    ..registerLazySingleton(() => GetPublicProfile(getIt()))
     ..registerLazySingleton(() => UpdateProfile(getIt()))
     ..registerLazySingleton(() => SaveGithubScan(getIt()))
     ..registerLazySingleton(() => ScanGithubProfile(getIt()))
@@ -337,6 +341,9 @@ void _registerProfile() {
           return getIt<UserRemoteDataSource>().fetchGithubLogin(uid);
         },
       ),
+    )
+    ..registerFactory(
+      () => PublicProfileCubit(getPublicProfile: getIt()),
     );
 }
 
@@ -377,10 +384,11 @@ void _registerNotifications() {
     )
     ..registerLazySingleton(() => GetNotifications(getIt()))
     ..registerLazySingleton(() => MarkNotificationRead(getIt()))
+    ..registerLazySingleton(() => WatchNotifications(getIt()))
     ..registerLazySingleton(() => WatchUnreadNotifications(getIt()))
     ..registerFactory(
       () => NotificationsCubit(
-        getNotifications: getIt(),
+        watchNotifications: getIt(),
         markNotificationRead: getIt(),
       ),
     );
@@ -401,6 +409,10 @@ void _registerRequests() {
         remoteDataSource: getIt<RequestsRemoteDataSource>(),
         notifyRemoteDataSource: getIt.isRegistered<NotifyRemoteDataSource>()
             ? getIt<NotifyRemoteDataSource>()
+            : null,
+        notificationsRemoteDataSource:
+            getIt.isRegistered<NotificationsRemoteDataSource>()
+            ? getIt<NotificationsRemoteDataSource>()
             : null,
       ),
     )
