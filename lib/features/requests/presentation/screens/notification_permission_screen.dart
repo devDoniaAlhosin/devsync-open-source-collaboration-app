@@ -44,8 +44,29 @@ class NotificationPermissionScreen extends StatelessWidget {
   }
 
   Future<void> _allowNotifications(BuildContext context) async {
+    if (!getIt.isRegistered<FcmService>()) {
+      _goToRequests(context);
+      return;
+    }
+
     try {
-      await getIt<FcmService>().requestPermission();
+      final result = await getIt<FcmService>().enablePushFromSettings();
+      if (!context.mounted) return;
+      if (result == PushEnableResult.failed) {
+        showDsToast(
+          context,
+          'Could not enable notifications. Please try again.',
+          tone: DsToastTone.error,
+        );
+        return;
+      }
+      if (result == PushEnableResult.denied) {
+        showDsToast(
+          context,
+          'Allow notifications in phone Settings for DevSync',
+          tone: DsToastTone.error,
+        );
+      }
     } on FirebaseException catch (error) {
       log('Could not request notification permission.', error: error);
       if (!context.mounted) return;

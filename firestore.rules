@@ -51,8 +51,16 @@ service cloud.firestore {
             );
         }
 
-        allow read, update, delete: if request.auth != null
+        allow read, delete: if request.auth != null
           && request.auth.uid == userId;
+        // Owner marks read; peers may create/upsert after request events.
+        allow update: if request.auth != null && (
+          request.auth.uid == userId
+          || (
+            request.auth.uid != userId
+            && validInboxCreate()
+          )
+        );
         allow create: if request.auth != null
           && request.auth.uid != userId
           && validInboxCreate();

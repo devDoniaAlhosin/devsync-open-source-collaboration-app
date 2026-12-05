@@ -63,7 +63,7 @@ void main() {
     );
   });
 
-  test('createRequest notifies request_received', () async {
+  test('createRequest notifies request_received and request_sent', () async {
     final result = await repository.createRequest(
       item: const RequestItem(
         projectId: 'p1',
@@ -81,6 +81,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(notify.events, [
       (requestId: 'req-1', event: 'request_received'),
+      (requestId: 'req-1', event: 'request_sent'),
     ]);
   });
 

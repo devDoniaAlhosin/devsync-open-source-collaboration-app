@@ -40,7 +40,27 @@ class NotifyRemoteDataSource {
     });
   }
 
+  /// Bind this device token to the signed-in user; releases it from any other uid.
+  Future<void> registerFcmToken({
+    required String token,
+    required String platform,
+  }) {
+    return _postJson('/fcm/register', {
+      'token': token,
+      'platform': platform,
+    });
+  }
+
+  /// Release this device token before sign-out (clears fcmTokenIndex).
+  Future<void> unregisterFcmToken({required String token}) {
+    return _postJson('/fcm/unregister', {'token': token});
+  }
+
   Future<void> _postNotify(Map<String, String> body) async {
+    return _postJson('/notify', body);
+  }
+
+  Future<void> _postJson(String path, Map<String, String> body) async {
     final user = _auth.currentUser;
     if (user == null) {
       _log('skip: no signed-in user event=${body['event']}');
@@ -54,7 +74,7 @@ class NotifyRemoteDataSource {
     }
 
     final base = _baseUrl.replaceFirst(RegExp(r'/+$'), '');
-    final uri = Uri.parse('$base/notify');
+    final uri = Uri.parse('$base$path');
 
     try {
       final request = await _client.postUrl(uri);
@@ -68,22 +88,23 @@ class NotifyRemoteDataSource {
 
       if (code < 200 || code >= 300) {
         log(
-          'POST /notify failed: $code $responseBody body=$body',
+          'POST $path failed: $code $responseBody body=$body',
           name: 'NotifyRemoteDataSource',
         );
         return;
       }
 
-      // sent:0 usually means the recipient has no users/{uid}/fcmTokens docs.
-      _log('ok: $code $responseBody');
-      if (kDebugMode && responseBody.contains('"sent":0')) {
+      _log('ok $path: $code $responseBody');
+      if (kDebugMode &&
+          path == '/notify' &&
+          responseBody.contains('"sent":0')) {
         _log(
           'FCM sent=0 — recipient likely missing fcmTokens or disabled prefs',
         );
       }
     } on Object catch (error, stackTrace) {
       log(
-        'POST /notify error body=$body',
+        'POST $path error body=$body',
         error: error,
         stackTrace: stackTrace,
         name: 'NotifyRemoteDataSource',

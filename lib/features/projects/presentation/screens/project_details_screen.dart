@@ -473,7 +473,7 @@ class _CollaboratorTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Contributor',
+                      'Accepted',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: AppColors.teal,
                         letterSpacing: 0.4,

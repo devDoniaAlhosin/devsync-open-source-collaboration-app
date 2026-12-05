@@ -25,6 +25,7 @@ dependencies:
   http: ^1.6.0
   flutter_svg: ^2.2.3
   firebase_messaging: ^17.0.1
+  flutter_local_notifications: ^19.4.0
 
   material_ui: any
   url_launcher: ^6.3.3

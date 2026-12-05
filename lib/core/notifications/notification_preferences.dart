@@ -14,13 +14,18 @@ class NotificationPreferences {
   final bool requests;
   final bool matches;
 
-  static const requestsKey = 'notify_requests';
-  static const matchesKey = 'notify_matches';
+  static const requestsKeyPrefix = 'notify_requests_';
+  static const matchesKeyPrefix = 'notify_matches_';
+
+  /// Legacy global keys (migrated into per-uid keys on first load).
+  static const legacyRequestsKey = 'notify_requests';
+  static const legacyMatchesKey = 'notify_matches';
 
   /// FCM / inbox types gated by [requests].
   static bool isRequestType(String type) {
     switch (type) {
       case 'request_received':
+      case 'request_sent':
       case 'request_accepted':
       case 'request_declined':
       case 'project_updated':
@@ -63,16 +68,46 @@ class NotificationPreferencesService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
+  String? get _uid => _auth.currentUser?.uid;
+
+  String _requestsKey(String uid) =>
+      '${NotificationPreferences.requestsKeyPrefix}$uid';
+
+  String _matchesKey(String uid) =>
+      '${NotificationPreferences.matchesKeyPrefix}$uid';
+
   NotificationPreferences loadLocal() {
+    final uid = _uid;
+    if (uid == null) {
+      return const NotificationPreferences();
+    }
+
+    final requestsKey = _requestsKey(uid);
+    final matchesKey = _matchesKey(uid);
+
+    // One-time migrate legacy global toggles into this uid's keys.
+    if (!_prefs.containsKey(requestsKey) &&
+        _prefs.containsKey(NotificationPreferences.legacyRequestsKey)) {
+      final legacy =
+          _prefs.getBool(NotificationPreferences.legacyRequestsKey) ?? true;
+      _prefs.setBool(requestsKey, legacy);
+    }
+    if (!_prefs.containsKey(matchesKey) &&
+        _prefs.containsKey(NotificationPreferences.legacyMatchesKey)) {
+      final legacy =
+          _prefs.getBool(NotificationPreferences.legacyMatchesKey) ?? true;
+      _prefs.setBool(matchesKey, legacy);
+    }
+
     return NotificationPreferences(
-      requests: _prefs.getBool(NotificationPreferences.requestsKey) ?? true,
-      matches: _prefs.getBool(NotificationPreferences.matchesKey) ?? true,
+      requests: _prefs.getBool(requestsKey) ?? true,
+      matches: _prefs.getBool(matchesKey) ?? true,
     );
   }
 
   Future<NotificationPreferences> load() async {
     final local = loadLocal();
-    final uid = _auth.currentUser?.uid;
+    final uid = _uid;
     if (uid == null) return local;
 
     try {
@@ -84,10 +119,14 @@ class NotificationPreferencesService {
       if (raw is! Map) return local;
 
       final loaded = NotificationPreferences(
-        requests: raw['requests'] is bool ? raw['requests'] as bool : local.requests,
-        matches: raw['matches'] is bool ? raw['matches'] as bool : local.matches,
+        requests: raw['requests'] is bool
+            ? raw['requests'] as bool
+            : local.requests,
+        matches: raw['matches'] is bool
+            ? raw['matches'] as bool
+            : local.matches,
       );
-      await _writeLocal(loaded);
+      await _writeLocal(uid, loaded);
       return loaded;
     } on Object {
       return local;
@@ -107,9 +146,9 @@ class NotificationPreferencesService {
   }
 
   Future<void> _persist(NotificationPreferences prefs) async {
-    await _writeLocal(prefs);
-    final uid = _auth.currentUser?.uid;
+    final uid = _uid;
     if (uid == null) return;
+    await _writeLocal(uid, prefs);
 
     await _firestore.collection(FirestoreCollections.users).doc(uid).set({
       'notificationPrefs': {
@@ -120,8 +159,8 @@ class NotificationPreferencesService {
     }, SetOptions(merge: true));
   }
 
-  Future<void> _writeLocal(NotificationPreferences prefs) async {
-    await _prefs.setBool(NotificationPreferences.requestsKey, prefs.requests);
-    await _prefs.setBool(NotificationPreferences.matchesKey, prefs.matches);
+  Future<void> _writeLocal(String uid, NotificationPreferences prefs) async {
+    await _prefs.setBool(_requestsKey(uid), prefs.requests);
+    await _prefs.setBool(_matchesKey(uid), prefs.matches);
   }
 }

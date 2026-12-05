@@ -1,5 +1,6 @@
-import 'package:devsync_open_source_collaboration_app/core/theme/app_colors.dart';
 import 'package:devsync_open_source_collaboration_app/core/theme/app_animations.dart';
+import 'package:devsync_open_source_collaboration_app/core/theme/app_colors.dart';
+import 'package:devsync_open_source_collaboration_app/features/profile/presentation/open_public_profile.dart';
 import 'package:devsync_open_source_collaboration_app/features/requests/domain/entities/collaboration_request.dart';
 import 'package:flutter/material.dart';
 
@@ -215,49 +216,79 @@ class _ContributorHeader extends StatelessWidget {
         ? 'Wants to join ${item.targetName}'
         : 'You asked to join ${item.targetName}';
 
-    return Row(
-      children: [
-        Container(
-          width: 68,
-          height: 68,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: palette.surfaceAlt,
-            shape: BoxShape.circle,
-          ),
-          child: Text(
-            item.initials,
-            style: TextStyle(
-              color: palette.accentText,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                item.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    final senderId = item.senderId?.trim() ?? '';
+    final canOpenProfile = senderId.isNotEmpty;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: canOpenProfile
+            ? () => openPublicProfile(
+                context,
+                userId: senderId,
+                fallbackName: item.displayName,
+              )
+            : null,
+        borderRadius: BorderRadius.circular(16),
+        child: Row(
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: palette.surfaceAlt,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                item.initials,
                 style: TextStyle(
-                  color: colors.onSurface,
-                  fontSize: 18,
+                  color: palette.accentText,
+                  fontSize: 22,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colors.onSurface,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 10,
+                    ),
+                  ),
+                  if (canOpenProfile) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      'Tap to view profile',
+                      style: TextStyle(
+                        color: palette.accentText,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

@@ -222,6 +222,12 @@ void _registerFcmService(
       preferences: getIt.isRegistered<NotificationPreferencesService>()
           ? getIt<NotificationPreferencesService>()
           : null,
+      notifyRemote: getIt.isRegistered<NotifyRemoteDataSource>()
+          ? getIt<NotifyRemoteDataSource>()
+          : null,
+      notificationsRemote: getIt.isRegistered<NotificationsRemoteDataSource>()
+          ? getIt<NotificationsRemoteDataSource>()
+          : null,
     ),
   );
 }

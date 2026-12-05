@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -89,20 +91,41 @@ class NotificationsRemoteDataSource {
     if (recipient.isEmpty || id.isEmpty) return;
     if (_auth.currentUser == null) return;
 
-    await _firestore
-        .collection(FirestoreCollections.users)
-        .doc(recipient)
-        .collection(FirestoreCollections.notifications)
-        .doc('${id}_$type')
-        .set({
-          'title': title.trim().isEmpty ? 'Notification' : title.trim(),
-          'body': body.trim(),
-          'type': type.trim(),
-          'read': false,
-          'createdAt': FieldValue.serverTimestamp(),
-          'requestId': id,
-          'projectId': projectId.trim(),
-        });
+    final docId = '${id}_$type';
+    try {
+      await _firestore
+          .collection(FirestoreCollections.users)
+          .doc(recipient)
+          .collection(FirestoreCollections.notifications)
+          .doc(docId)
+          .set({
+            'title': title.trim().isEmpty ? 'Notification' : title.trim(),
+            'body': body.trim(),
+            'type': type.trim(),
+            'read': false,
+            'createdAt': FieldValue.serverTimestamp(),
+            'requestId': id,
+            'projectId': projectId.trim(),
+          }, SetOptions(merge: true));
+    } on Object catch (error, stackTrace) {
+      log(
+        'createInboxItem failed recipient=$recipient type=$type id=$docId',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'NotificationsRemoteDataSource',
+      );
+      rethrow;
+    }
+  }
+
+  /// Newest unread inbox item for the signed-in user, if any.
+  Future<AppNotification?> fetchLatestUnread() async {
+    // Avoid composite index: filter unread, pick latest in memory.
+    final snapshot = await _inbox.where('read', isEqualTo: false).limit(25).get();
+    if (snapshot.docs.isEmpty) return null;
+    final items = snapshot.docs.map(_fromDoc).toList(growable: false)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return items.first;
   }
 
   AppNotification _fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {

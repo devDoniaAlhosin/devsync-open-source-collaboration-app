@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/injection.dart';
+import '../../../../core/notifications/fcm_service.dart';
 import '../../../../core/usecase/usecase.dart';
 import '../../domain/entities/app_user.dart';
 import '../../../../core/result/result.dart';
@@ -44,11 +46,13 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> signOut() async {
+    await _releasePushBeforeSignOut();
     await _signOut(const NoParams());
     emit(const AuthSignedOut());
   }
 
   Future<Result<void>> deleteAccount({String? password}) async {
+    await _releasePushBeforeSignOut();
     final result = await _deleteAccount(
       DeleteAccountParams(password: password),
     );
@@ -56,6 +60,15 @@ class AuthCubit extends Cubit<AuthState> {
       emit(const AuthSignedOut());
     }
     return result;
+  }
+
+  Future<void> _releasePushBeforeSignOut() async {
+    if (!getIt.isRegistered<FcmService>()) return;
+    try {
+      await getIt<FcmService>().prepareForSignOut();
+    } on Object {
+      // Sign-out must continue even if unregister fails.
+    }
   }
 
   @override

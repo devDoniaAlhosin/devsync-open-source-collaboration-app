@@ -242,18 +242,29 @@ class ProjectsRemoteDataSource {
         .get();
 
     final contributors = <ProjectContributor>[];
+    final profileCache = <String, String>{};
     for (final doc in snapshot.docs) {
       final data = doc.data();
       if (_string(data['projectId']) != trimmed) continue;
       final senderId = _string(data['senderId']);
       if (senderId.isEmpty) continue;
 
-      final displayName = _string(data['displayName']).isNotEmpty
-          ? _string(data['displayName'])
-          : 'Contributor';
-      final initials = _string(data['initials']).isNotEmpty
-          ? _string(data['initials'])
-          : initialsFromTitle(displayName);
+      var displayName = _string(data['displayName']);
+      final placeholder =
+          displayName.isEmpty ||
+          displayName.toLowerCase() == 'contributor' ||
+          displayName.toLowerCase() == 'developer';
+      if (placeholder) {
+        if (!profileCache.containsKey(senderId)) {
+          profileCache[senderId] =
+              await _resolveUserDisplayName(senderId) ?? '';
+        }
+        final resolved = profileCache[senderId] ?? '';
+        if (resolved.isNotEmpty) displayName = resolved;
+      }
+      if (displayName.isEmpty) displayName = 'Contributor';
+
+      final initials = initialsFromTitle(displayName);
       final skills = data['skills'] is List
           ? (data['skills'] as List).whereType<String>().toList()
           : const <String>[];
@@ -402,6 +413,16 @@ class ProjectsRemoteDataSource {
       if (profileName.isNotEmpty) return profileName;
     }
     return '';
+  }
+
+  Future<String?> _resolveUserDisplayName(String uid) async {
+    try {
+      final snapshot = await _users.doc(uid).get();
+      final name = _nameFromUserDoc(snapshot.data());
+      return name.isEmpty ? null : name;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<GithubMetricsModel> _resolveGithub(ProjectModel project) async {

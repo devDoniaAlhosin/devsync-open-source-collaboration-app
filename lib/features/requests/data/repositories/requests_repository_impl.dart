@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -60,7 +61,7 @@ class RequestsRepositoryImpl implements RequestsRepository {
           ? 'Someone'
           : created.displayName.trim();
 
-      // Bell / inbox badge (does not depend on Vercel /notify succeeding).
+      // Peer inbox (survives /notify failure). Same doc id as Admin → no dup.
       await _writeInbox(
         recipientUid: ownerId,
         type: 'request_received',
@@ -69,10 +70,14 @@ class RequestsRepositoryImpl implements RequestsRepository {
         requestId: created.id,
         projectId: created.projectId,
       );
-      // Best-effort FCM push via backend.
       unawaitedNotify(
         requestId: created.id,
         event: 'request_received',
+      );
+      // Contributor confirmation (Admin inbox + FCM; rules block self peer-write).
+      unawaitedNotify(
+        requestId: created.id,
+        event: 'request_sent',
       );
       return Success(created);
     } on ArgumentError catch (error) {
@@ -108,7 +113,7 @@ class RequestsRepositoryImpl implements RequestsRepository {
           recipientUid: senderId,
           type: 'request_accepted',
           title: 'Request accepted',
-          body: 'You can collaborate on $projectLabel',
+          body: 'You were accepted on $projectLabel',
           requestId: updated.id,
           projectId: updated.projectId,
         );
@@ -153,7 +158,14 @@ class RequestsRepositoryImpl implements RequestsRepository {
     required String projectId,
   }) async {
     final inbox = _inbox;
-    if (inbox == null || recipientUid.isEmpty || requestId.isEmpty) return;
+    if (inbox == null || recipientUid.isEmpty || requestId.isEmpty) {
+      log(
+        'skip inbox write inboxNull=${inbox == null} '
+        'recipient=$recipientUid requestId=$requestId type=$type',
+        name: 'RequestsRepositoryImpl',
+      );
+      return;
+    }
     try {
       await inbox.createInboxItem(
         recipientUid: recipientUid,
@@ -163,8 +175,13 @@ class RequestsRepositoryImpl implements RequestsRepository {
         requestId: requestId,
         projectId: projectId,
       );
-    } catch (_) {
-      // Best-effort — request/status already persisted.
+    } on Object catch (error, stackTrace) {
+      log(
+        'inbox write failed type=$type recipient=$recipientUid',
+        error: error,
+        stackTrace: stackTrace,
+        name: 'RequestsRepositoryImpl',
+      );
     }
   }
 
@@ -175,9 +192,17 @@ class RequestsRepositoryImpl implements RequestsRepository {
     final notify = _notify;
     if (notify == null) return;
     unawaited(
-      notify.notifyRequestEvent(requestId: requestId, event: event).onError(
-        (_, _) {},
-      ),
+      notify
+          .notifyRequestEvent(requestId: requestId, event: event)
+          .then((_) {})
+          .catchError((Object error, StackTrace stackTrace) {
+            log(
+              'notify failed event=$event requestId=$requestId',
+              error: error,
+              stackTrace: stackTrace,
+              name: 'RequestsRepositoryImpl',
+            );
+          }),
     );
   }
 

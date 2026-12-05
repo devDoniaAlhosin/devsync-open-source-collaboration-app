@@ -8,6 +8,7 @@ import '../../../../core/config/app_flavor.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/icons/app_icons.dart';
+import '../../../../core/notifications/fcm_service.dart';
 import '../../../../core/notifications/notification_preferences.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -39,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _notifyRequests = true;
   bool _notifyMatches = true;
   bool _prefsReady = false;
+  bool _enablingPush = false;
   /// Preview index; build flavor comes from [AppFlavorConfig].
   late int _flavor;
   _SessionAction _sessionAction = _SessionAction.idle;
@@ -99,6 +101,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Could not save notification setting',
         tone: DsToastTone.error,
       );
+    }
+  }
+
+  Future<void> _enablePhoneAlerts() async {
+    if (_enablingPush) return;
+    if (!getIt.isRegistered<FcmService>()) {
+      showDsToast(
+        context,
+        'Push notifications are unavailable on this build',
+        tone: DsToastTone.error,
+      );
+      return;
+    }
+
+    setState(() => _enablingPush = true);
+    final result = await getIt<FcmService>().enablePushFromSettings();
+    if (!mounted) return;
+    setState(() => _enablingPush = false);
+
+    switch (result) {
+      case PushEnableResult.enabled:
+        showDsToast(
+          context,
+          'Phone alerts enabled for this account',
+          tone: DsToastTone.success,
+        );
+      case PushEnableResult.denied:
+        showDsToast(
+          context,
+          'Allow notifications in phone Settings for DevSync',
+          tone: DsToastTone.error,
+        );
+      case PushEnableResult.failed:
+        showDsToast(
+          context,
+          'Could not enable phone alerts. Try again.',
+          tone: DsToastTone.error,
+        );
     }
   }
 
@@ -236,6 +276,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       child: Column(
                         children: [
+                          DsInfoRow(
+                            icon: AppIcons.notifications,
+                            title: 'Enable phone alerts',
+                            subtitle: _enablingPush
+                                ? 'Requesting permission…'
+                                : 'Allow OS notifications and save this device',
+                            showDivider: true,
+                            onTap: _enablingPush ? null : _enablePhoneAlerts,
+                          ),
                           DsInfoRow(
                             icon: AppIcons.users,
                             title: 'Requests and replies',
