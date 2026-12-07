@@ -122,6 +122,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
           key: _scaffoldKey,
           backgroundColor: context.ds.background,
           extendBody: true,
+          // Projects search sits near the top; resizing for the keyboard
+          // crushed the list into a white gap and shoved the Add FAB up.
+          resizeToAvoidBottomInset: !isProjectsArea,
           drawer: AppDrawer(
             onSelectTab: (i) => setState(() => _index = i),
           ),

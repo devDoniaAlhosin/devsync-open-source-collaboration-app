@@ -129,9 +129,13 @@ class _ProjectsShellViewState extends State<_ProjectsShellView> {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return Scaffold(
       backgroundColor: context.ds.background,
       extendBody: true,
+      // Keep the project list full-height while searching; keyboard overlays.
+      resizeToAvoidBottomInset: false,
       body: ProjectBackground(
         child: Column(
           children: [
@@ -207,7 +211,7 @@ class _ProjectsShellViewState extends State<_ProjectsShellView> {
           ],
         ),
       ),
-      floatingActionButton: _selectedIndex == 1
+      floatingActionButton: _selectedIndex == 1 && !keyboardOpen
           ? FloatingActionButton(
               onPressed: _openEditor,
               tooltip: 'Add a new project',
