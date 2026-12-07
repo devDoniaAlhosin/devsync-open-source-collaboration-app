@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,11 +18,27 @@ class InboxBadgesCubit extends Cubit<InboxBadgesState> {
   }) : super(const InboxBadgesState()) {
     _unreadSub = watchUnreadNotifications(const NoParams()).listen(
       (hasUnread) => emit(state.copyWith(hasUnreadNotifications: hasUnread)),
-      onError: (_) => emit(state.copyWith(hasUnreadNotifications: false)),
+      onError: (error, stackTrace) {
+        log(
+          'watch unread notifications failed',
+          error: error,
+          stackTrace: stackTrace,
+          name: 'InboxBadgesCubit',
+        );
+        emit(state.copyWith(hasUnreadNotifications: false));
+      },
     );
     _requestsSub = watchPendingReceivedRequests(const NoParams()).listen(
       (hasPending) => emit(state.copyWith(hasNewRequests: hasPending)),
-      onError: (_) => emit(state.copyWith(hasNewRequests: false)),
+      onError: (error, stackTrace) {
+        log(
+          'watch pending requests failed',
+          error: error,
+          stackTrace: stackTrace,
+          name: 'InboxBadgesCubit',
+        );
+        emit(state.copyWith(hasNewRequests: false));
+      },
     );
   }
 

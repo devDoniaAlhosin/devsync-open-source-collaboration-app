@@ -14,7 +14,6 @@ import '../../domain/entities/collaboration_request.dart';
 typedef RequestSendCallback =
     Future<Result<RequestItem>> Function(String message);
 
-/// Result after the user confirms send on the join sheet success step.
 class RequestJoinResult {
   const RequestJoinResult({
     required this.message,
@@ -383,7 +382,6 @@ class _RequestJoinSheetState extends State<_RequestJoinSheet> {
   }
 }
 
-/// Teal check that pops in like prototype `pop2` + delayed icon (`dr2`).
 class _SuccessCheckmark extends StatefulWidget {
   @override
   State<_SuccessCheckmark> createState() => _SuccessCheckmarkState();
@@ -411,7 +409,6 @@ class _SuccessCheckmarkState extends State<_SuccessCheckmark>
     _circleFade = circle;
     _circleScale = Tween<double>(begin: 0.3, end: 1).animate(circle);
 
-    // Prototype stroke draw starts at ~300ms of the 600ms pop.
     final icon = CurvedAnimation(
       parent: _controller,
       curve: const Interval(0.5, 1, curve: AppAnimations.emphasized),

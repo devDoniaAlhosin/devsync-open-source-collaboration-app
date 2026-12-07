@@ -16,7 +16,6 @@ import '../../../../core/widgets/ds_page_fade.dart';
 import '../../../../core/widgets/ds_staggered_entrance.dart';
 import '../../../../core/widgets/ds_toast.dart';
 
-/// Arguments for prototype **12. Notification permission**.
 class NotificationPermissionArgs {
   const NotificationPermissionArgs({
     required this.maintainerName,
@@ -27,7 +26,6 @@ class NotificationPermissionArgs {
   final String projectName;
 }
 
-/// Soft-ask before the OS prompt — Allow / Not now both open Requests.
 class NotificationPermissionScreen extends StatelessWidget {
   const NotificationPermissionScreen({super.key, required this.args});
 
@@ -166,7 +164,6 @@ class NotificationPermissionScreen extends StatelessWidget {
   }
 }
 
-/// Prototype `.push` drop: fade + fall from −40px after a short delay.
 class _PushDropIn extends StatefulWidget {
   const _PushDropIn({required this.child});
 

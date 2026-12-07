@@ -41,6 +41,20 @@ class NotificationsRepositoryImpl implements NotificationsRepository {
   }
 
   @override
+  Future<Result<void>> markAllRead() async {
+    try {
+      await _remote.markAllRead();
+      return const Success(null);
+    } on StateError {
+      return const FailureResult(AuthFailure('Sign in to view notifications.'));
+    } on FirebaseException catch (e) {
+      return _firebaseFailure(e);
+    } catch (_) {
+      return const FailureResult(UnexpectedFailure());
+    }
+  }
+
+  @override
   Stream<List<AppNotification>> watchNotifications() =>
       _remote.watchNotifications();
 

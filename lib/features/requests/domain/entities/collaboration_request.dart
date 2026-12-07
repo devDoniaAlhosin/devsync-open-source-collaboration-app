@@ -26,19 +26,10 @@ class RequestItem {
     this.respondedAt,
   });
 
-  /// Unique Firestore document ID.
   final String id;
-
-  /// Related project document ID.
   final String projectId;
-
-  /// Firebase Auth UID of the contributor.
   final String? senderId;
-
-  /// Firebase Auth UID of the project owner.
   final String? ownerId;
-
-  // Existing presentation fields.
   final String initials;
   final String title;
   final String subtitle;
@@ -53,8 +44,6 @@ class RequestItem {
   final int commitCount;
   final int languageCount;
   final List<String> skills;
-
-  /// Request creation and response timestamps.
   final DateTime? createdAt;
   final DateTime? respondedAt;
 

@@ -62,20 +62,28 @@ class _DsIconButtonState extends State<DsIconButton> {
             onHighlightChanged: (v) => setState(() => _pressed = v),
             borderRadius: BorderRadius.circular(radius),
             child: Stack(
+              clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 DsIcon(widget.icon, color: fg, size: 19),
                 if (widget.showBadge)
                   Positioned(
-                    top: 8,
-                    right: 9,
+                    top: 5,
+                    right: 5,
                     child: Container(
-                      width: 7,
-                      height: 7,
+                      width: 9,
+                      height: 9,
                       decoration: BoxDecoration(
-                        color: AppColors.teal,
+                        color: palette.danger,
                         shape: BoxShape.circle,
                         border: Border.all(color: bg, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(
+                            color: palette.danger.withValues(alpha: 0.45),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
                       ),
                     ),
                   ),

@@ -191,13 +191,10 @@ class _ExpandedRequestCardState extends State<ExpandedRequestCard> {
             background: Colors.transparent,
             foreground: colors.onSurfaceVariant,
             textStyle: TextStyle(
-              // textAlign: TextAlign.start,
               fontSize: 12,
-              // fontWeight: FontWeight.w700,
               color: colors.onSurfaceVariant,
             ),
             onTap: () {},
-            // log('No reply message. You can request other projects'),
           ),
       ],
     );

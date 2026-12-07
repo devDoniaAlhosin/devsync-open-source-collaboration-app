@@ -5,6 +5,9 @@ import '../../../../core/di/injection.dart';
 import '../cubit/inbox_badges_cubit.dart';
 
 /// Rebuilds when unread / pending-request badge flags change.
+///
+/// First bool is the **bell** dot (unread inbox only — clears when opened).
+/// Second bool is the Requests tab dot (pending received).
 class InboxBadgeBuilder extends StatelessWidget {
   const InboxBadgeBuilder({super.key, required this.builder});
 

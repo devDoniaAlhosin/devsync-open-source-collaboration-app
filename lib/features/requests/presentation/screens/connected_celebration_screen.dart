@@ -18,7 +18,6 @@ import '../../../../core/widgets/ds_toast.dart';
 import '../../../projects/domain/usecases/get_project.dart';
 import '../../../projects/presentation/screens/project_details_screen.dart';
 
-/// Arguments for prototype **15. Connected (celebration)**.
 class ConnectedCelebrationArgs {
   const ConnectedCelebrationArgs({
     required this.collaboratorName,
@@ -35,7 +34,6 @@ class ConnectedCelebrationArgs {
   final String myInitials;
 }
 
-/// Dark celebration after a collaboration request is accepted.
 class ConnectedCelebrationScreen extends StatefulWidget {
   const ConnectedCelebrationScreen({super.key, required this.args});
 
@@ -63,7 +61,6 @@ class _ConnectedCelebrationScreenState extends State<ConnectedCelebrationScreen>
     _copy = AnimationController(vsync: this, duration: AppAnimations.handoff);
     _check = AnimationController(vsync: this, duration: AppAnimations.slow);
 
-    // Copy rises in after the merge mark has drawn a bit.
     Future<void>.delayed(const Duration(milliseconds: 520), () {
       if (mounted) _copy.forward();
     });
@@ -178,7 +175,6 @@ class _ConnectedCelebrationScreenState extends State<ConnectedCelebrationScreen>
                         ),
                       ),
                     ),
-                    // Animated SVG mark (assets/brand/svg/devsync-icon.svg).
                     DsMergeMark(
                       size: 132,
                       onCompleted: () {
@@ -439,7 +435,6 @@ class _OrbitRingsPainter extends CustomPainter {
         );
       canvas.drawCircle(c, r, paint);
 
-      // Soft dashed arc accent.
       final dash = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4

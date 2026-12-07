@@ -59,6 +59,7 @@ import '../../features/notifications/data/datasources/notify_remote_data_source.
 import '../../features/notifications/data/repositories/notifications_repository_impl.dart';
 import '../../features/notifications/domain/repositories/notifications_repository.dart';
 import '../../features/notifications/domain/usecases/get_notifications.dart';
+import '../../features/notifications/domain/usecases/mark_all_notifications_read.dart';
 import '../../features/notifications/domain/usecases/mark_notification_read.dart';
 import '../../features/notifications/domain/usecases/watch_notifications.dart';
 import '../../features/notifications/domain/usecases/watch_unread_notifications.dart';
@@ -390,12 +391,15 @@ void _registerNotifications() {
     )
     ..registerLazySingleton(() => GetNotifications(getIt()))
     ..registerLazySingleton(() => MarkNotificationRead(getIt()))
+    ..registerLazySingleton(() => MarkAllNotificationsRead(getIt()))
     ..registerLazySingleton(() => WatchNotifications(getIt()))
     ..registerLazySingleton(() => WatchUnreadNotifications(getIt()))
     ..registerFactory(
       () => NotificationsCubit(
+        repository: getIt(),
         watchNotifications: getIt(),
         markNotificationRead: getIt(),
+        markAllNotificationsRead: getIt(),
       ),
     );
 }
@@ -446,6 +450,8 @@ void _registerInboxBadges() {
     ),
     dispose: (cubit) => cubit.close(),
   );
+  // Start badge watches immediately so dots are ready on first frame.
+  getIt<InboxBadgesCubit>();
 }
 
 /// Test composition root — register a fake [AuthRepository] first, then call this.

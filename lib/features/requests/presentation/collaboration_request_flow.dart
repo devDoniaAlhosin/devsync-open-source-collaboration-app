@@ -11,7 +11,6 @@ import '../domain/usecases/create_request.dart';
 import 'screens/notification_permission_screen.dart';
 import 'widgets/request_join_sheet.dart';
 
-/// Saves the collaboration request (Firestore) before showing the success step.
 Future<bool> presentCollaborationRequestFlow(
   BuildContext context, {
   required String projectName,
@@ -49,9 +48,7 @@ Future<bool> presentCollaborationRequestFlow(
     return const [];
   }, (profile) => profile.skills);
 
-  // Initials/name/stats are stamped from the sender profile in createRequest.
-  // Do not use the project title for initials (that produced "DC" for
-  // "DevSync Charts Kit" and hid the real contributor).
+  // Profile stamp happens in createRequest — never derive initials from title.
   final requestItem = RequestItem(
     projectId: resolvedProjectId,
     ownerId: resolvedOwnerId,
@@ -64,8 +61,7 @@ Future<bool> presentCollaborationRequestFlow(
     matchPercent: matchPercent,
   );
 
-  // Use the use case directly — do not open/close a factory RequestsCubit
-  // (that would close the Requests tab cubit if it shared an instance).
+  // Use case only — a factory RequestsCubit would close the tab cubit.
   final createRequest = getIt<CreateRequest>();
   final result = await showRequestJoinSheet(
     context,
@@ -80,7 +76,6 @@ Future<bool> presentCollaborationRequestFlow(
 
   if (!context.mounted || result == null) return false;
 
-  // Soft-ask only when OS push is off; otherwise go straight to Requests.
   final fcm = getIt.isRegistered<FcmService>() ? getIt<FcmService>() : null;
   final alreadyAllowed = fcm != null && await fcm.isPushAuthorized();
   if (!context.mounted) return true;

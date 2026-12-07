@@ -61,7 +61,7 @@ class RequestsRepositoryImpl implements RequestsRepository {
           ? 'Someone'
           : created.displayName.trim();
 
-      // Peer inbox (survives /notify failure). Same doc id as Admin → no dup.
+      // Peer inbox (same id as Admin) so the bell works if /notify fails.
       await _writeInbox(
         recipientUid: ownerId,
         type: 'request_received',
@@ -74,7 +74,6 @@ class RequestsRepositoryImpl implements RequestsRepository {
         requestId: created.id,
         event: 'request_received',
       );
-      // Contributor confirmation (Admin inbox + FCM; rules block self peer-write).
       unawaitedNotify(
         requestId: created.id,
         event: 'request_sent',

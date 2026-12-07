@@ -68,12 +68,12 @@ class RequestsRemoteDataSource {
     return items;
   }
 
-  /// Emits whether the signed-in user has a pending / isNew received request.
   Stream<bool> watchHasPendingReceived() {
     return _auth.authStateChanges().asyncExpand((user) {
-      if (user == null) return Stream.value(false);
+      final uid = (user ?? _auth.currentUser)?.uid;
+      if (uid == null || uid.isEmpty) return Stream.value(false);
       return _requests
-          .where('ownerId', isEqualTo: user.uid)
+          .where('ownerId', isEqualTo: uid)
           .where('status', whereIn: const ['pending', 'isNew'])
           .limit(1)
           .snapshots()
@@ -81,14 +81,12 @@ class RequestsRemoteDataSource {
     });
   }
 
-  /// Sent requests that block another join attempt for the same project.
   Future<Set<String>> fetchUnavailableProjectIds() async {
     final uid = _uid;
     final snapshot = await _requests.where('senderId', isEqualTo: uid).get();
     return unavailableProjectIdsFrom(snapshot.docs.map((doc) => doc.data()));
   }
 
-  /// `pending` / `isNew` / `accepted` project IDs from raw request docs.
   static Set<String> unavailableProjectIdsFrom(
     Iterable<Map<String, dynamic>> requests,
   ) {
@@ -117,8 +115,7 @@ class RequestsRemoteDataSource {
       throw ArgumentError('You cannot request to join your own project.');
     }
 
-    // Deterministic id: one request document per (sender, project), enforced
-    // by Firestore itself instead of a "query then write" race.
+    // One doc per (sender, project) — avoids query-then-write races.
     final requestId = '${uid}_$projectId';
     if (utf8.encode(requestId).length > 1500) {
       throw ArgumentError('Project ID is too long.');
@@ -135,7 +132,6 @@ class RequestsRemoteDataSource {
         ? authUser!.displayName!.trim()
         : (authUser?.email?.split('@').first ?? 'Contributor');
 
-    // Never persist the placeholder "Contributor" when we have a real name.
     final resolvedDisplayName = !isPlaceholderName(item.displayName)
         ? item.displayName.trim()
         : (!isPlaceholderName(profile?.displayName)
@@ -172,7 +168,7 @@ class RequestsRemoteDataSource {
     );
 
     await _firestore.runTransaction<void>((transaction) async {
-      // Read both documents before any write (Firestore transaction rule).
+      // All reads before writes in a Firestore transaction.
       final projectSnapshot = await transaction.get(projectRef);
       final existing = await transaction.get(ref);
 
@@ -202,9 +198,7 @@ class RequestsRemoteDataSource {
       transaction.set(ref, model.toFirestore());
 
       if (!existing.exists) {
-        // One counter increment per request document. A declined request is
-        // re-opened on the same deterministic document, so it never
-        // double-counts. Rules allow this single counter-only diff.
+        // Count once per doc; reopened declined requests reuse the same id.
         transaction.update(projectRef, {
           'requestsCount': FieldValue.increment(1),
         });
@@ -242,7 +236,6 @@ class RequestsRemoteDataSource {
         throw StateError('Request is no longer pending.');
       }
 
-      // Rules allow only status + respondedAt on owner respond.
       final subtitle = switch (status) {
         RequestStatus.accepted => 'Accepted',
         RequestStatus.declined => 'Declined',

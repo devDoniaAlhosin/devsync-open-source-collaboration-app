@@ -1,7 +1,6 @@
 import 'package:devsync_open_source_collaboration_app/core/theme/app_animations.dart';
 import 'package:flutter/material.dart';
 
-/// Inbox filter: All / Received / Sent on a light rounded track.
 class SegmentedTabs extends StatelessWidget {
   const SegmentedTabs({
     super.key,

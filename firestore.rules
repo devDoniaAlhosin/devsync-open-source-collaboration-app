@@ -32,7 +32,7 @@ service cloud.firestore {
               'request_declined'
             ]
             && data.read == false
-            && data.createdAt == request.time
+            && data.createdAt is timestamp
             && data.requestId is string
             && data.requestId.size() > 0
             && data.projectId is string

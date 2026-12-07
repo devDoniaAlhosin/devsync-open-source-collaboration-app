@@ -30,21 +30,38 @@ class NotificationsRemoteDataSource {
       .collection(FirestoreCollections.notifications);
 
   Future<List<AppNotification>> fetchNotifications() async {
-    final snapshot = await _inbox
-        .orderBy('createdAt', descending: true)
-        .limit(100)
-        .get();
+    try {
+      final snapshot = await _inbox
+          .orderBy('createdAt', descending: true)
+          .limit(100)
+          .get();
+      return snapshot.docs.map(_fromDoc).toList(growable: false);
+    } on FirebaseException catch (e) {
+      // Missing index / null createdAt — still show inbox sorted in memory.
+      if (e.code == 'failed-precondition' || e.code == 'invalid-argument') {
+        return _fetchSortedFallback();
+      }
+      rethrow;
+    }
+  }
 
-    return snapshot.docs.map(_fromDoc).toList(growable: false);
+  Future<List<AppNotification>> _fetchSortedFallback() async {
+    final snapshot = await _inbox.limit(100).get();
+    final items = snapshot.docs.map(_fromDoc).toList(growable: false)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return items;
   }
 
   /// Live inbox list for the signed-in user (no pull-to-refresh needed).
   Stream<List<AppNotification>> watchNotifications() {
     return _auth.authStateChanges().asyncExpand((user) {
-      if (user == null) return Stream.value(const <AppNotification>[]);
+      final uid = (user ?? _auth.currentUser)?.uid;
+      if (uid == null || uid.isEmpty) {
+        return Stream.value(const <AppNotification>[]);
+      }
       return _firestore
           .collection(FirestoreCollections.users)
-          .doc(user.uid)
+          .doc(uid)
           .collection(FirestoreCollections.notifications)
           .orderBy('createdAt', descending: true)
           .limit(100)
@@ -62,13 +79,32 @@ class NotificationsRemoteDataSource {
     await _inbox.doc(id).update({'read': true});
   }
 
+  Future<void> markAllRead() async {
+    final snapshot = await _inbox.where('read', isEqualTo: false).limit(100).get();
+    if (snapshot.docs.isEmpty) return;
+
+    var batch = _firestore.batch();
+    var pending = 0;
+    for (final doc in snapshot.docs) {
+      batch.update(doc.reference, {'read': true});
+      pending++;
+      if (pending >= 450) {
+        await batch.commit();
+        batch = _firestore.batch();
+        pending = 0;
+      }
+    }
+    if (pending > 0) await batch.commit();
+  }
+
   /// Emits whether the signed-in user has at least one unread inbox doc.
   Stream<bool> watchHasUnread() {
     return _auth.authStateChanges().asyncExpand((user) {
-      if (user == null) return Stream.value(false);
+      final uid = (user ?? _auth.currentUser)?.uid;
+      if (uid == null || uid.isEmpty) return Stream.value(false);
       return _firestore
           .collection(FirestoreCollections.users)
-          .doc(user.uid)
+          .doc(uid)
           .collection(FirestoreCollections.notifications)
           .where('read', isEqualTo: false)
           .limit(1)
