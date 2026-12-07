@@ -90,6 +90,7 @@ class MatchProjectDetailsScreen extends StatelessWidget {
                           projectId: details.match.projectId,
                           ownerId: details.match.maintainerId,
                           matchPercent: details.match.score.round(),
+                          projectSkills: details.match.neededSkills,
                         ),
                       ),
                     ),

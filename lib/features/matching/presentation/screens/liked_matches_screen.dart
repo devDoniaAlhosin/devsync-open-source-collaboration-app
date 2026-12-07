@@ -202,6 +202,7 @@ class _LikedMatchesScreenState extends State<LikedMatchesScreen> {
                                     projectId: match.projectId,
                                     ownerId: match.maintainerId,
                                     matchPercent: match.score.round(),
+                                    projectSkills: match.neededSkills,
                                   );
                                 },
                               ),

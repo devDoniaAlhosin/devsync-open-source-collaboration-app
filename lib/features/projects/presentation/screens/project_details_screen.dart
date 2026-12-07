@@ -72,6 +72,7 @@ class _ProjectDetailsViewState extends State<_ProjectDetailsView> {
       projectId: project.id,
       ownerId: project.ownerId,
       matchPercent: project.matchPercentage,
+      projectSkills: project.techStack,
     );
     if (!mounted) return;
 
