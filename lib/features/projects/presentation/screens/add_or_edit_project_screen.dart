@@ -35,11 +35,14 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
     'Python',
     'Docs',
   ];
+  static const _defaultContributorsNeeded = 2;
+  static const _maxContributorsNeeded = 50;
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleController;
   late final TextEditingController _descriptionController;
   late final TextEditingController _githubController;
+  late final TextEditingController _contributorsController;
   late final Set<String> _selectedSkills;
   final _customSkills = <String>[];
   String? _skillsError;
@@ -56,6 +59,9 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
       text: project?.description ?? '',
     );
     _githubController = TextEditingController(text: project?.githubUrl ?? '');
+    _contributorsController = TextEditingController(
+      text: '${project?.requiredContributors ?? _defaultContributorsNeeded}',
+    );
     _selectedSkills = {
       ...(project?.techStack ?? const ['Flutter', 'Firebase', 'Dart']),
     };
@@ -69,6 +75,7 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
     _titleController.dispose();
     _descriptionController.dispose();
     _githubController.dispose();
+    _contributorsController.dispose();
     super.dispose();
   }
 
@@ -154,6 +161,9 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
     final title = _titleController.text.trim();
     final description = _descriptionController.text.trim();
     final githubUrl = _normalizeGithub(_githubController.text);
+    final requiredContributors = int.parse(
+      _contributorsController.text.trim(),
+    );
     final skills = [
       for (final skill in _availableSkills)
         if (_selectedSkills.contains(skill)) skill,
@@ -167,7 +177,7 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
             description: description,
             githubUrl: githubUrl,
             techStack: skills,
-            requiredContributors: 2,
+            requiredContributors: requiredContributors,
             viewsCount: 0,
             requestsCount: 0,
             matchPercentage: 0,
@@ -178,6 +188,7 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
             description: description,
             githubUrl: githubUrl,
             techStack: skills,
+            requiredContributors: requiredContributors,
           );
 
     setState(() => _saving = true);
@@ -214,6 +225,24 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
         !uri.hasAuthority ||
         !uri.host.toLowerCase().contains('github.com')) {
       return 'Use a valid github.com repository link.';
+    }
+    return null;
+  }
+
+  String? _validateContributorsNeeded(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) {
+      return 'Add how many contributors you need.';
+    }
+    final count = int.tryParse(text);
+    if (count == null) {
+      return 'Enter a whole number.';
+    }
+    if (count < 1) {
+      return 'Need at least 1 contributor.';
+    }
+    if (count > _maxContributorsNeeded) {
+      return 'Keep contributors needed at $_maxContributorsNeeded or fewer.';
     }
     return null;
   }
@@ -373,9 +402,18 @@ class _AddOrEditProjectScreenState extends State<AddOrEditProjectScreen> {
             controller: _githubController,
             hint: 'github.com/devsync/api',
             keyboardType: TextInputType.url,
-            textInputAction: TextInputAction.done,
+            textInputAction: TextInputAction.next,
             suffixIcon: AppIcons.code,
             validator: _validateGithub,
+          ),
+          const SizedBox(height: 12),
+          ProjectFormField(
+            label: 'Contributors needed',
+            controller: _contributorsController,
+            hint: '2',
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            validator: _validateContributorsNeeded,
           ),
           const SizedBox(height: 22),
           SkillSelector(
