@@ -31,6 +31,8 @@ Future<RequestJoinResult?> showRequestJoinSheet(
   BuildContext context, {
   required RequestItem item,
   required RequestSendCallback onSend,
+  List<String> contributorSkills = const [],
+  List<String> projectSkills = const [],
   String maintainerName = 'Karim',
 }) {
   return showModalBottomSheet<RequestJoinResult>(
@@ -41,6 +43,8 @@ Future<RequestJoinResult?> showRequestJoinSheet(
       item: item,
       maintainerName: maintainerName,
       onSend: onSend,
+      contributorSkills: contributorSkills,
+      projectSkills: projectSkills,
     ),
   );
 }
@@ -50,11 +54,15 @@ class _RequestJoinSheet extends StatefulWidget {
     required this.item,
     required this.maintainerName,
     required this.onSend,
+    required this.contributorSkills,
+    required this.projectSkills,
   });
 
   final RequestItem item;
   final String maintainerName;
   final RequestSendCallback onSend;
+  final List<String> contributorSkills;
+  final List<String> projectSkills;
 
   @override
   State<_RequestJoinSheet> createState() => _RequestJoinSheetState();
@@ -73,27 +81,11 @@ class _RequestJoinSheetState extends State<_RequestJoinSheet> {
   @override
   void initState() {
     super.initState();
-    final name = widget.maintainerName;
-    _suggestions = [
-      _RequestSuggestion(
-        label: 'Offer animation',
-        message:
-            'Hi $name! I build Flutter animations and would love to help '
-            'with chart transitions and tests.',
-      ),
-      _RequestSuggestion(
-        label: 'Offer tests',
-        message:
-            'Hi $name! I would love to help test the charts and improve '
-            'their reliability.',
-      ),
-      _RequestSuggestion(
-        label: 'Ask for a task',
-        message:
-            'Hi $name! I would love to contribute. Is there a good first '
-            'task I can take on?',
-      ),
-    ];
+    _suggestions = _buildRequestSuggestions(
+      maintainerName: widget.maintainerName,
+      contributorSkills: widget.contributorSkills,
+      projectSkills: widget.projectSkills,
+    );
     _messageController = TextEditingController(
       text: _suggestions.first.message,
     );
@@ -533,4 +525,103 @@ class _RequestSuggestion {
 
   final String label;
   final String message;
+}
+
+List<_RequestSuggestion> _buildRequestSuggestions({
+  required String maintainerName,
+  required List<String> contributorSkills,
+  required List<String> projectSkills,
+}) {
+  final userSkills = _uniqueSkills(contributorSkills);
+  final requiredSkills = _uniqueSkills(projectSkills);
+  final userSkillKeys = userSkills.map((skill) => skill.toLowerCase()).toSet();
+  final matchingSkills = requiredSkills
+      .where((skill) => userSkillKeys.contains(skill.toLowerCase()))
+      .take(2)
+      .toList();
+  final personalSkills =
+      (matchingSkills.isNotEmpty ? matchingSkills : userSkills.take(2)).join(
+        ', ',
+      );
+  final greeting = 'Hi $maintainerName!';
+
+  if (matchingSkills.isNotEmpty) {
+    final skills = matchingSkills.join(', ');
+    return [
+      _RequestSuggestion(
+        label: 'Highlight my match',
+        message:
+            '$greeting I noticed this project needs $skills, which matches '
+            'my skills. I would love to contribute. Is there a good first '
+            'task I can take on?',
+      ),
+      _RequestSuggestion(
+        label: 'Offer relevant help',
+        message:
+            '$greeting I can help with $skills on this project. What would '
+            'be most useful to work on first?',
+      ),
+      _RequestSuggestion(
+        label: 'Ask for a task',
+        message:
+            '$greeting I would love to contribute. Is there a good first '
+            'task I can take on?',
+      ),
+    ];
+  }
+
+  if (personalSkills.isNotEmpty) {
+    return [
+      _RequestSuggestion(
+        label: 'Share my skills',
+        message:
+            '$greeting My skills include $personalSkills, and I would love '
+            'to contribute to this project. Where could I be most useful?',
+      ),
+      _RequestSuggestion(
+        label: 'Offer relevant help',
+        message:
+            '$greeting I would love to contribute and can bring my experience '
+            'with $personalSkills. Is there a task where that could help?',
+      ),
+      _RequestSuggestion(
+        label: 'Ask for a task',
+        message:
+            '$greeting I would love to contribute. Is there a good first '
+            'task I can take on?',
+      ),
+    ];
+  }
+
+  return [
+    _RequestSuggestion(
+      label: 'Introduce yourself',
+      message:
+          '$greeting I would love to contribute to this project. What would '
+          'be a good task to start with?',
+    ),
+    _RequestSuggestion(
+      label: 'Offer to help',
+      message:
+          '$greeting I am interested in helping with the project. Which area '
+          'needs the most support right now?',
+    ),
+    _RequestSuggestion(
+      label: 'Ask for a task',
+      message:
+          '$greeting Is there a beginner-friendly task I could take on to '
+          'get started?',
+    ),
+  ];
+}
+
+List<String> _uniqueSkills(List<String> skills) {
+  final uniqueSkills = <String, String>{};
+  for (final skill in skills) {
+    final trimmed = skill.trim();
+    if (trimmed.isNotEmpty) {
+      uniqueSkills.putIfAbsent(trimmed.toLowerCase(), () => trimmed);
+    }
+  }
+  return uniqueSkills.values.toList();
 }
