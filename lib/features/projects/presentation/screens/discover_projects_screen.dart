@@ -102,6 +102,7 @@ class _DiscoverProjectsScreenState extends State<DiscoverProjectsScreen> {
       projectId: project.id,
       ownerId: project.ownerId,
       matchPercent: project.matchPercentage,
+      projectSkills: project.techStack,
     );
     if (!mounted || !sent) return;
 

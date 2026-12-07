@@ -30,6 +30,7 @@ class CollaborationAction extends StatelessWidget {
       projectId: match.projectId,
       ownerId: match.maintainerId,
       matchPercent: match.score.round(),
+      projectSkills: match.neededSkills,
     );
   }
 
