@@ -101,7 +101,7 @@ Scope is split into **must-have** (protected through the core freeze) and **if t
 
 ## 3. Core features
 
-Feature ownership follows [DevSync-Feature-Summaries-All-Members.pdf](docs/DevSync-Feature-Summaries-All-Members.pdf): **one owner builds UI, logic, Firestore, tests, and docs** for each feature. Reviewers are listed in that document.
+Feature ownership follows [DevSync-Feature-Summaries-All-Members.pdf](docs/Project%20Documentations/DevSync-Feature-Summaries-All-Members.pdf): **one owner builds UI, logic, Firestore, tests, and docs** for each feature. Reviewers are listed in that document.
 
 ### Must-have (planned for core freeze — 12 November 2026)
 
@@ -263,7 +263,7 @@ Input/output JSON for the matcher is frozen early (W1 sample data) so the feed, 
 
 ## 6. Project team
 
-Everyone owns full feature slices (UI + logic + Firestore + tests + docs) and reviews each other’s work. Coordination titles below match [DevSync-Feature-Summaries-All-Members.pdf](docs/DevSync-Feature-Summaries-All-Members.pdf).
+Everyone owns full feature slices (UI + logic + Firestore + tests + docs) and reviews each other’s work. Coordination titles below match [DevSync-Feature-Summaries-All-Members.pdf](docs/Project%20Documentations/DevSync-Feature-Summaries-All-Members.pdf).
 
 | Member | Role | Load | Backup | GitHub | Email |
 |---|---|---|---|---|---|
@@ -439,18 +439,22 @@ Suggested flow:
 
 ## 11. Documentation
 
-Course and project documents live under [`docs/`](docs/). Use these as the source of truth for scope and requirements.
+Course and project documents live under [`docs/`](docs/). PDFs are in [`docs/Project Documentations/`](docs/Project%20Documentations/). Use these as the source of truth for scope and requirements.
 
 | Document | File |
 |---|---|
-| Project Planning & Management | [DevSync-1-Project-Planning-and-Management.pdf](docs/DevSync-1-Project-Planning-and-Management.pdf) |
-| Literature Review | [DevSync-2-Literature-Review.pdf](docs/DevSync-2-Literature-Review.pdf) |
-| Requirements Gathering | [DevSync-3-Requirements-Gathering.pdf](docs/DevSync-3-Requirements-Gathering.pdf) |
-| System Analysis and Design | [DevSync-4-System-Analysis-and-Design.pdf](docs/DevSync-4-System-Analysis-and-Design.pdf) |
-| Feature Summaries (all members) | [DevSync-Feature-Summaries-All-Members.pdf](docs/DevSync-Feature-Summaries-All-Members.pdf) |
-| Brand Task Guide and Prototype | [GitHub Pages hub `#prototype`](https://devdoniaalhosin.github.io/devsync-open-source-collaboration-app/#prototype) |
-| Brand Guidelines | [DevSync_Brand_Guidelines.pdf](docs/DevSync_Brand_Guidelines.pdf) |
+| Project Planning & Management | [DevSync-1-Project-Planning-and-Management.pdf](docs/Project%20Documentations/DevSync-1-Project-Planning-and-Management.pdf) |
+| Literature Review | [DevSync-2-Literature-Review.pdf](docs/Project%20Documentations/DevSync-2-Literature-Review.pdf) |
+| Requirements Gathering | [DevSync-3-Requirements-Gathering.pdf](docs/Project%20Documentations/DevSync-3-Requirements-Gathering.pdf) |
+| System Analysis and Design | [DevSync-4-System-Analysis-and-Design.pdf](docs/Project%20Documentations/DevSync-4-System-Analysis-and-Design.pdf) |
+| User Manual | [DevSync-7-1-User-Manual.pdf](docs/Project%20Documentations/DevSync-7-1-User-Manual.pdf) |
+| Technical Documentation | [DevSync-7-2-Technical-Documentation.pdf](docs/Project%20Documentations/DevSync-7-2-Technical-Documentation.pdf) |
+| DEPI Infographic (PPT) | [DEPI -ONL5_SWD8_G2 - DevSync InfoGraphic PPT.pptx](docs/Project%20Documentations/DEPI%20-ONL5_SWD8_G2%20-%20DevSync%20InfoGraphic%20PPT.pptx) |
+| Brand Guidelines | [DevSync_Brand_Guidelines.pdf](docs/Project%20Documentations/DevSync_Brand_Guidelines.pdf) |
 | Brand Guide (HTML) | [DevSync Brand Guide.html](docs/DevSync%20Brand%20Guide.html) |
+| Brand Task Guide and Prototype | [GitHub Pages hub `#prototype`](https://devdoniaalhosin.github.io/devsync-open-source-collaboration-app/#prototype) |
+| Lecturer Assessment Form | [DevSync Lecturer Assessment Form.docx](docs/DevSync%20Lecturer%20Assessment%20Form.docx) |
+| Release notes | [RELEASE.md](docs/RELEASE.md) |
 
 The **Feature Summaries** PDF is the source of truth for per-member ownership, loads (story points), reviewers, backups, handoffs, and if-time work. Brand tokens and UI patterns also come from the Brand Guide and the prototype.
 
@@ -484,7 +488,7 @@ Do **not** commit `google-services.json` variants that embed private keys beyond
 | Area | Status |
 |---|---|
 | Project planning & requirements docs | Available in `docs/` |
-| Per-member feature summaries | [DevSync-Feature-Summaries-All-Members.pdf](docs/DevSync-Feature-Summaries-All-Members.pdf) |
+| Per-member feature summaries | [DevSync-Feature-Summaries-All-Members.pdf](docs/Project%20Documentations/DevSync-Feature-Summaries-All-Members.pdf) |
 | Brand guide, logos, prototype | Available in `docs/` + [GitHub Pages `#prototype`](https://devdoniaalhosin.github.io/devsync-open-source-collaboration-app/#prototype) |
 | Design system (tokens + `Ds*` widgets) | Implemented in `lib/core/` |
 | Global Lucide icons (`AppIcons`) | Implemented — use instead of Material `Icons` |
